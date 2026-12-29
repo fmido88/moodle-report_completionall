@@ -40,12 +40,16 @@ $courseid  = required_param('course', PARAM_INT);
 $format    = optional_param('format', '', PARAM_ALPHA);
 $sort      = optional_param('sort', '', PARAM_ALPHA);
 $edituser  = optional_param('edituser', 0, PARAM_INT);
-$enrolstat = optional_param('enrolstat', 'all', PARAM_TEXT);
+$enrolstat = report_completionall\completion_info::clean_enrolstat(
+        optional_param('enrolstat', 'all', PARAM_ALPHA));
 
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
 $context = context_course::instance($course->id);
 
 $url = new moodle_url('/report/completionall/index.php', ['course' => $course->id, 'enrolstat' => $enrolstat]);
+if ($sort !== '') {
+    $url->param('sort', $sort);
+}
 $PAGE->set_url($url);
 $PAGE->set_pagelayout('report');
 
@@ -158,7 +162,7 @@ if ($csv) {
     report_helper::print_report_selector($pluginname);
 
     // Handle groups (if enabled).
-    groups_print_course_menu($course, $CFG->wwwroot.'/report/completionall/index.php?course='.$course->id);
+    groups_print_course_menu($course, $url);
 
     echo get_string('filter_user_state', 'report_completionall');
     echo $OUTPUT->single_select($url, 'enrolstat', [
@@ -232,14 +236,6 @@ if ($total) {
     );
 }
 
-// Build link for paging.
-$link = $CFG->wwwroot.'/report/completionall/index.php?course='.$course->id;
-$link .= '&amp;enrolstat='.$enrolstat;
-if (strlen($sort)) {
-    $link .= '&amp;sort='.$sort;
-}
-$link .= '&amp;start=';
-
 $pagingbar = '';
 
 // Initials bar.
@@ -248,26 +244,31 @@ $prefixlast = 'silast';
 $pagingbar .= $OUTPUT->initials_bar($sifirst, 'firstinitial', get_string('firstname'), $prefixfirst, $url);
 $pagingbar .= $OUTPUT->initials_bar($silast, 'lastinitial', get_string('lastname'), $prefixlast, $url);
 
+// Parameters to be kept in the paging and sorting links.
+$nameparams = [];
+if ($sifirst !== 'all') {
+    $nameparams['sifirst'] = $sifirst;
+}
+if ($silast !== 'all') {
+    $nameparams['silast'] = $silast;
+}
+
 // Do we need a paging bar?
 if ($total > COMPLETION_REPORT_PAGE) {
+
+    $pageurl = new moodle_url($url, $nameparams);
+    $pagelink = function($pagestart, $text, $attributes = []) use ($pageurl) {
+        return html_writer::link(new moodle_url($pageurl, ['start' => $pagestart]), $text, $attributes);
+    };
 
     // Paging bar.
     $pagingbar .= '<div class="paging">';
     $pagingbar .= get_string('page').': ';
 
-    $sistrings = [];
-    if ($sifirst != 'all') {
-        $sistrings[] = "sifirst={$sifirst}";
-    }
-    if ($silast != 'all') {
-        $sistrings[] = "silast={$silast}";
-    }
-    $sistring = !empty($sistrings) ? '&amp;'.implode('&amp;', $sistrings) : '';
-
     // Display previous link.
     if ($start > 0) {
         $pstart = max($start - COMPLETION_REPORT_PAGE, 0);
-        $pagingbar .= "(<a class=\"previous\" href=\"{$link}{$pstart}{$sistring}\">".get_string('previous').'</a>)&nbsp;';
+        $pagingbar .= '('.$pagelink($pstart, get_string('previous'), ['class' => 'previous']).')&nbsp;';
     }
 
     // Create page links.
@@ -279,7 +280,7 @@ if ($total > COMPLETION_REPORT_PAGE) {
         if ($curstart == $start) {
             $pagingbar .= '&nbsp;'.$curpage.'&nbsp;';
         } else {
-            $pagingbar .= "&nbsp;<a href=\"{$link}{$curstart}{$sistring}\">$curpage</a>&nbsp;";
+            $pagingbar .= '&nbsp;'.$pagelink($curstart, $curpage).'&nbsp;';
         }
 
         $curstart += COMPLETION_REPORT_PAGE;
@@ -288,7 +289,7 @@ if ($total > COMPLETION_REPORT_PAGE) {
     // Display next link.
     $nstart = $start + COMPLETION_REPORT_PAGE;
     if ($nstart < $total) {
-        $pagingbar .= "&nbsp;(<a class=\"next\" href=\"{$link}{$nstart}{$sistring}\">".get_string('next').'</a>)';
+        $pagingbar .= '&nbsp;('.$pagelink($nstart, get_string('next'), ['class' => 'next']).')';
     }
 
     $pagingbar .= '</div>';
@@ -437,16 +438,13 @@ if (!$csv) {
     // User heading / sort option.
     print '<th scope="col" class="completion-sortchoice" style="clear: both;">';
 
-    $sistring = "&amp;silast={$silast}&amp;sifirst={$sifirst}";
-
+    $sorturl = new moodle_url($url, $nameparams);
     if ($firstnamesort) {
-        print
-            get_string('firstname')." / <a href=\"./index.php?course={$course->id}{$sistring}\">".
-            get_string('lastname').'</a>';
+        $sorturl->remove_params('sort');
+        print get_string('firstname').' / '.html_writer::link($sorturl, get_string('lastname'));
     } else {
-        print "<a href=\"./index.php?course={$course->id}&amp;sort=firstname{$sistring}\">".
-            get_string('firstname').'</a> / '.
-            get_string('lastname');
+        $sorturl->param('sort', 'firstname');
+        print html_writer::link($sorturl, get_string('firstname')).' / '.get_string('lastname');
     }
     print '</th>';
 
@@ -688,9 +686,9 @@ foreach ($progress as $user) {
 
                 print '<a href="'.$toggleurl->out().'" title="'
                     .s(get_string('clicktomarkusercomplete', 'report_completionall')).'">' .
-                    $OUTPUT->pix_icon('i/completion-manual-' . ($iscomplete ? 'y' : 'n'), $describe) . '</a></td>';
+                    $OUTPUT->pix_icon('i/completion-manual-' . ($iscomplete ? 'y' : 'n'), $describe) . '</a>';
             } else {
-                print $OUTPUT->pix_icon('i/' . $completionicon, $fulldescribe) . '</td>';
+                print $OUTPUT->pix_icon('i/' . $completionicon, $fulldescribe);
             }
 
             print '</td>';
@@ -750,8 +748,8 @@ if ($csv) {
 
 print '</table>';
 
-$csvurl = new moodle_url('/report/completionall/index.php', ['course' => $course->id, 'format' => 'csv']);
-$excelurl = new moodle_url('/report/completionall/index.php', ['course' => $course->id, 'format' => 'excelcsv']);
+$csvurl = new moodle_url($url, ['format' => 'csv']);
+$excelurl = new moodle_url($url, ['format' => 'excelcsv']);
 
 print '<ul class="export-actions">';
 print '<li><a href="'.$csvurl->out().'">'.get_string('csvdownload', 'completion').'</a></li>';

@@ -53,7 +53,8 @@ $silast  = optional_param('silast', 'all', PARAM_NOTAGS);
 $groupid = optional_param('group', 0, PARAM_INT);
 $activityinclude = optional_param('activityinclude', 'all', PARAM_TEXT);
 $activityorder = optional_param('activityorder', 'orderincourse', PARAM_TEXT);
-$enrolstat = optional_param('enrolstat', 'all', PARAM_TEXT);
+$enrolstat = report_completionall\completion_info::clean_enrolstat(
+        optional_param('enrolstat', 'all', PARAM_ALPHA));
 
 // Whether to show extra user identity information.
 $userfields = \core_user\fields::for_identity($context);
@@ -217,7 +218,9 @@ if ($csv && $grandtotal && count($activities) > 0) { // Only show CSV if there a
     print '<br class="clearer"/>';
 
     echo get_string('filter_user_state', 'report_completionall');
-    echo $OUTPUT->single_select($url, 'enrolstat', [
+    $filterurl = fullclone($url);
+    $filterurl->remove_params('page');
+    echo $OUTPUT->single_select($filterurl, 'enrolstat', [
         'all' => get_string('all'),
         'active' => get_string('filter_active', 'report_completionall'),
         'suspended' => get_string('filter_suspended', 'report_completionall'),
@@ -436,8 +439,8 @@ foreach ($progress as $user) {
                     $state != COMPLETION_COMPLETE_PASS && $state != COMPLETION_COMPLETE_FAIL) {
                 $newstate = ($state == COMPLETION_COMPLETE) ? COMPLETION_INCOMPLETE : COMPLETION_COMPLETE;
                 $changecompl = $user->id . '-' . $activity->id . '-' . $newstate;
-                $url = new moodle_url($PAGE->url, ['sesskey' => sesskey()]);
-                $celltext = html_writer::link($url, $celltext, ['class' => 'changecompl', 'data-changecompl' => $changecompl,
+                $changeurl = new moodle_url($PAGE->url, ['sesskey' => sesskey()]);
+                $celltext = html_writer::link($changeurl, $celltext, ['class' => 'changecompl', 'data-changecompl' => $changecompl,
                                                                      'data-activityname' => $a->activity,
                                                                      'data-userfullname' => $a->user,
                                                                      'data-completiontracking' => $completiontrackingstring,
@@ -462,7 +465,15 @@ if ($csv) {
 print '</tbody></table>';
 print '</div>';
 
-echo $output->render_download_buttons($url);
+// Download links, keeping the current filters.
+$downloadurl = fullclone($url);
+$downloadurl->remove_params('page');
+$downloads = [];
+foreach (['csv' => 'csvdownload', 'excelcsv' => 'excelcsvdownload'] as $type => $string) {
+    $downloadurl->param('format', $type);
+    $downloads[] = html_writer::link($downloadurl, get_string($string, 'completion'));
+}
+echo html_writer::alist($downloads, ['class' => 'progress-actions']);
 
 echo $OUTPUT->footer();
 

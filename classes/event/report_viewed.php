@@ -67,7 +67,7 @@ class report_viewed extends \core\event\base {
      * @return \moodle_url
      */
     public function get_url() {
-        return new \moodle_url('/report/completion/index.php', ['course' => $this->courseid]);
+        return new \moodle_url('/report/completionall/index.php', ['course' => $this->courseid]);
     }
 
     /**

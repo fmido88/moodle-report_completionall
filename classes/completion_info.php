@@ -72,6 +72,17 @@ class completion_info extends \completion_info {
      */
     public const STAT_NOT_CURRENT = 'notcurrent';
     /**
+     * All the accepted enrolment status filters.
+     */
+    public const STATS = [
+        self::STAT_ALL,
+        self::STAT_ONLY_ACTIVE,
+        self::STAT_ONLY_SUSPENDED,
+        self::STAT_NOT_SUSPENDED,
+        self::STAT_NOT_ACTIVE,
+        self::STAT_NOT_CURRENT,
+    ];
+    /**
      * Constructs with course details.
      *
      * When instantiating a new completion info object you must provide a course
@@ -83,9 +94,20 @@ class completion_info extends \completion_info {
      * @param string $enrolstat
      */
     public function __construct($course, $enrolstat = 'all') {
+        // The parent keeps its own private copy of the course, used by the inherited methods.
+        parent::__construct($course);
         $this->course = $course;
-        $this->course_id = $course->id;
-        $this->enrolstat = $enrolstat;
+        $this->enrolstat = self::clean_enrolstat($enrolstat);
+    }
+
+    /**
+     * Make sure that the enrolment status filter is one of the known values.
+     *
+     * @param string $enrolstat
+     * @return string
+     */
+    public static function clean_enrolstat($enrolstat) {
+        return in_array($enrolstat, self::STATS, true) ? $enrolstat : self::STAT_ALL;
     }
 
     /**
@@ -393,43 +415,6 @@ class completion_info extends \completion_info {
      */
     public function get_tracked_users($where = '', $whereparams = [], $groupid = 0,
              $sort = '', $limitfrom = '', $limitnum = '', ?\context $extracontext = null) {
-        switch($this->enrolstat) {
-            case 'all':
-                $includenotcurrent = true;
-                $includesuspended = true;
-                $includeactive = true;
-                break;
-            case 'suspended':
-                $includenotcurrent = false;
-                $includesuspended = true;
-                $includeactive = false;
-                break;
-            case 'notcurrent':
-                $includenotcurrent = true;
-                $includesuspended = false;
-                $includeactive = false;
-                break;
-            case 'notsuspended':
-                $includenotcurrent = true;
-                $includesuspended = false;
-                $includeactive = true;
-                break;
-            case 'notactive':
-                $includenotcurrent = true;
-                $includesuspended = true;
-                $includeactive = false;
-                break;
-            case 'active':
-                $includenotcurrent = false;
-                $includesuspended = false;
-                $includeactive = true;
-                break;
-            default:
-                $includenotcurrent = true;
-                $includesuspended = true;
-                $includeactive = true;
-        }
-
         global $DB;
 
         $context = \context_course::instance($this->course->id);
@@ -442,61 +427,70 @@ class completion_info extends \completion_info {
         $sql = 'SELECT u.id, u.idnumber ' . $fieldssql->selects;
         $sql .= ' FROM (' . $enrolledsql . ') eu JOIN {user} u ON u.id = eu.id';
 
-        if ($where) {
-            $sql .= " AND $where";
-            $params = array_merge($params, $whereparams);
-        }
-
         $sql .= $fieldssql->joins;
         $params = array_merge($params, $fieldssql->params);
+
+        if ($where) {
+            $sql .= " WHERE $where";
+            $params = array_merge($params, $whereparams);
+        }
 
         if ($sort) {
             $sql .= " ORDER BY $sort";
         }
         $records = $DB->get_records_sql($sql, $params, $limitfrom, $limitnum);
-        $now = time();
-        foreach ($records as $key => $user) {
-            $sql = "SELECT ue.id, ue.status, ue.timestart, ue.timeend
-            FROM {user_enrolments} ue
-            JOIN {enrol} e ON e.id = ue.enrolid AND e.courseid = :courseid
-            JOIN (SELECT DISTINCT userid, roleid
-                                FROM {role_assignments}
-                               WHERE contextid = :contextid
-                             ) ra ON ra.userid = ue.userid
-            WHERE ue.userid = :userid";
-            $params = ['courseid' => $this->course->id, 'contextid' => $context->id, 'userid' => $user->id];
-            $user->enrolments = $DB->get_records_sql($sql, $params);
-            foreach ($user->enrolments as $ue) {
-                if (
-                    $ue->status == ENROL_USER_ACTIVE
-                    && (empty($ue->timestart) || $ue->timestart < $now)
-                    && (empty($ue->timeend) || $ue->timeend > $now)
-                    ) {
-                    if (!$includeactive) {
-                        continue;
-                    }
-                    $user->enrolstatus = 'active'; // Active override all.
-                    break;
-                }
-                if (!isset($user->enrolstatus) && $ue->status == ENROL_USER_SUSPENDED) {
-                    if (!$includesuspended) {
-                        continue;
-                    }
-                    $user->enrolstatus = 'suspended';
-                    continue;
-                }
-                if (!$includenotcurrent) {
-                    continue;
-                }
-                $user->enrolstatus = 'notcurrent'; // Not current override suspended.
-            }
-            if (!isset($user->enrolstatus)) {
-                unset($records[$key]);
-            }
-        }
+        $this->add_enrol_status($records);
 
         return $records;
     }
+
+    /**
+     * Label every user with an enrolment status.
+     *
+     * The list of users is already filtered by the query, so no user is removed here,
+     * otherwise the list would not match the number of tracked users.
+     *
+     * - active: at least one active enrolment in an enabled method, within its dates.
+     * - notcurrent: not active, but has an active enrolment in an enabled method outside its dates.
+     * - suspended: all enrolments are suspended or their methods are disabled.
+     *
+     * @param \stdClass[] $users array of users indexed by id, modified in place.
+     */
+    protected function add_enrol_status(array $users) {
+        global $DB;
+
+        foreach ($users as $user) {
+            $user->enrolstatus = 'suspended';
+        }
+
+        // The same rounding as in the filtering query.
+        $now = round(time(), -2);
+        foreach (array_chunk(array_keys($users), 1000) as $userids) {
+            list($insql, $params) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+            $sql = "SELECT ue.id, ue.userid, ue.timestart, ue.timeend
+                      FROM {user_enrolments} ue
+                      JOIN {enrol} e ON e.id = ue.enrolid
+                     WHERE e.courseid = :courseid
+                       AND ue.status = :active
+                       AND e.status = :enabled
+                       AND ue.userid $insql";
+            $params['courseid'] = $this->course->id;
+            $params['active'] = ENROL_USER_ACTIVE;
+            $params['enabled'] = ENROL_INSTANCE_ENABLED;
+
+            $enrolments = $DB->get_recordset_sql($sql, $params);
+            foreach ($enrolments as $ue) {
+                $user = $users[$ue->userid];
+                if ($ue->timestart < $now && (empty($ue->timeend) || $ue->timeend > $now)) {
+                    $user->enrolstatus = 'active';
+                } else if ($user->enrolstatus !== 'active') {
+                    $user->enrolstatus = 'notcurrent';
+                }
+            }
+            $enrolments->close();
+        }
+    }
+
     /**
      * Get course completion criteria
      *

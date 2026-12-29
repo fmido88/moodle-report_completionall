@@ -83,7 +83,7 @@ if ($courseid) {
         if (!empty($referer)) {
             redirect($referer);
         } else {
-            redirect('view.php?id='.$course->id);
+            redirect(new moodle_url('/report/completionall/index.php', ['course' => $course->id]));
         }
 
     } else {

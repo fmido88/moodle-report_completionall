@@ -22,8 +22,8 @@ namespace report_completionall;
  * @package    report_completionall
  * @copyright  2026 Mohammad Farouk
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @covers     \report_completionall\completion_info
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(completion_info::class)]
 final class completion_info_test extends \advanced_testcase {
     /** @var \stdClass the course */
     private $course;
@@ -105,10 +105,10 @@ final class completion_info_test extends \advanced_testcase {
     /**
      * The list of users matches the count and every user has the right label.
      *
-     * @dataProvider filter_provider
      * @param string $filter
      * @param string[] $expected
      */
+    #[\PHPUnit\Framework\Attributes\DataProvider('filter_provider')]
     public function test_filters(string $filter, array $expected): void {
         $labels = [
             'active' => 'active',

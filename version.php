@@ -27,6 +27,7 @@ defined('MOODLE_INTERNAL') || die;
 $plugin->version   = 2026040400;
 $plugin->release   = '5.1.0';
 $plugin->requires  = 2025100600;
+$plugin->supported = [501, 502];
 $plugin->maturity  = MATURITY_STABLE;
 $plugin->component = 'report_completionall';
 $plugin->dependencies  = [

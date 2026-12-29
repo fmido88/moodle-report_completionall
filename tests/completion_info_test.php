@@ -58,7 +58,7 @@ final class completion_info_test extends \advanced_testcase {
 
         $names = [
             'active', 'suspended', 'expired', 'expiredsuspended', 'twosuspended',
-            'mixed', 'disabledmethod', 'tworoles', 'categoryrole',
+            'mixed', 'disabledmethod', 'tworoles', 'categoryrole', 'expiredandsuspended', 'expiredanddisabled',
         ];
         foreach ($names as $name) {
             $this->users[$name] = $generator->create_user(['firstname' => 'User', 'lastname' => $name])->id;
@@ -75,6 +75,10 @@ final class completion_info_test extends \advanced_testcase {
         $self->enrol_user($disabledinstance, $this->users['disabledmethod'], $student);
         $manual->enrol_user($manualinstance, $this->users['tworoles'], $student);
         $generator->role_assign('teacher', $this->users['tworoles'], \context_course::instance($courseid));
+        $manual->enrol_user($manualinstance, $this->users['expiredandsuspended'], $student, $older, $past);
+        $self->enrol_user($selfinstance, $this->users['expiredandsuspended'], $student, 0, 0, ENROL_USER_SUSPENDED);
+        $manual->enrol_user($manualinstance, $this->users['expiredanddisabled'], $student, $older, $past);
+        $self->enrol_user($disabledinstance, $this->users['expiredanddisabled'], $student);
         // Enrolled in the course, but the role is given at the category level only.
         $manual->enrol_user($manualinstance, $this->users['categoryrole']);
         $generator->role_assign('student', $this->users['categoryrole'],
@@ -90,15 +94,18 @@ final class completion_info_test extends \advanced_testcase {
         return [
             'all' => ['all', [
                 'active', 'suspended', 'expired', 'expiredsuspended', 'twosuspended',
-                'mixed', 'disabledmethod', 'tworoles', 'categoryrole',
+                'mixed', 'disabledmethod', 'tworoles', 'categoryrole', 'expiredandsuspended', 'expiredanddisabled',
             ]],
             'active' => ['active', ['active', 'mixed', 'tworoles', 'categoryrole']],
             'suspended' => ['suspended', ['suspended', 'expiredsuspended', 'twosuspended', 'disabledmethod']],
-            'notsuspended' => ['notsuspended', ['active', 'mixed', 'tworoles', 'categoryrole', 'expired']],
+            'notsuspended' => ['notsuspended', [
+                'active', 'mixed', 'tworoles', 'categoryrole', 'expired', 'expiredandsuspended', 'expiredanddisabled',
+            ]],
             'notactive' => ['notactive', [
                 'suspended', 'expired', 'expiredsuspended', 'twosuspended', 'disabledmethod',
+                'expiredandsuspended', 'expiredanddisabled',
             ]],
-            'notcurrent' => ['notcurrent', ['expired', 'expiredsuspended']],
+            'notcurrent' => ['notcurrent', ['expired', 'expiredandsuspended', 'expiredanddisabled']],
         ];
     }
 
@@ -120,6 +127,8 @@ final class completion_info_test extends \advanced_testcase {
             'disabledmethod' => 'suspended',
             'tworoles' => 'active',
             'categoryrole' => 'active',
+            'expiredandsuspended' => 'notcurrent',
+            'expiredanddisabled' => 'notcurrent',
         ];
         $completion = new completion_info($this->course, $filter);
         $users = $completion->get_progress_all('', [], 0, 'u.lastname ASC', 0, 0);
@@ -143,19 +152,35 @@ final class completion_info_test extends \advanced_testcase {
         $completion = new completion_info($this->course, 'notactive');
 
         $seen = [];
-        foreach ([0 => 2, 2 => 2, 4 => 1] as $start => $count) {
+        foreach ([0 => 2, 2 => 2, 4 => 2, 6 => 1] as $start => $count) {
             $users = $completion->get_progress_all('', [], 0, 'u.lastname ASC', 2, $start);
             $this->assertCount($count, $users);
             $seen = array_merge($seen, array_keys($users));
         }
-        $this->assertCount(5, array_unique($seen));
+        $this->assertCount(7, array_unique($seen));
 
         $where = $DB->sql_like('u.lastname', ':silast', false, false);
         $params = ['silast' => 'e%'];
         $users = $completion->get_progress_all($where, $params, 0, 'u.lastname ASC', 0, 0);
         $this->assertEqualsCanonicalizing(
-                [$this->users['expired'], $this->users['expiredsuspended']], array_keys($users));
-        $this->assertEquals(2, $completion->get_num_tracked_users($where, $params));
+                [
+                    $this->users['expired'], $this->users['expiredsuspended'],
+                    $this->users['expiredandsuspended'], $this->users['expiredanddisabled'],
+                ], array_keys($users));
+        $this->assertEquals(4, $completion->get_num_tracked_users($where, $params));
+    }
+
+    /**
+     * Every user is exactly one of active, not current or suspended.
+     */
+    public function test_statuses_are_a_partition(): void {
+        $ids = [];
+        foreach (['all', 'active', 'notcurrent', 'suspended'] as $filter) {
+            $completion = new completion_info($this->course, $filter);
+            $ids[$filter] = array_keys($completion->get_progress_all('', [], 0, 'u.lastname ASC', 0, 0));
+        }
+        $parts = array_merge($ids['active'], $ids['notcurrent'], $ids['suspended']);
+        $this->assertEqualsCanonicalizing($ids['all'], $parts);
     }
 
     /**

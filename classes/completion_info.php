@@ -68,7 +68,7 @@ class completion_info extends \completion_info {
      */
     public const STAT_NOT_ACTIVE = 'notactive';
     /**
-     * Not current but may be suspended too.
+     * Not active, but has an enrolment that is not suspended and out of its dates.
      */
     public const STAT_NOT_CURRENT = 'notcurrent';
     /**
@@ -179,7 +179,7 @@ class completion_info extends \completion_info {
         $notcurrent = $this->enrolstat == self::STAT_NOT_CURRENT;
 
         // Cases to check the enrol status.
-        $checkstat = $onlyactive || $onlysuspended || $notsuspended || $notactive;
+        $checkstat = $onlyactive || $onlysuspended || $notsuspended || $notactive || $notcurrent;
         // ENROL_STAT_ACTIVE.
         $statactive = ($onlyactive && !$onlysuspended) || $notsuspended;
         // Cases to check the enrol periods.
@@ -258,6 +258,13 @@ class completion_info extends \completion_info {
                 $joins[] = "JOIN {enrol} {$prefix}e1 ON ($enrolconditionssql)";
                 $params["{$prefix}_e1_courseid"] = $coursecontext->instanceid;
                 $wheres[] = "$useridcolumn NOT IN ($enrolselect)";
+
+                if ($notcurrent) {
+                    // Exclude the suspended users: they need an unsuspended enrolment in an enabled method.
+                    $wheres[] = "{$prefix}ue1.status = :{$prefix}active1 AND {$prefix}e1.status = :{$prefix}enabled1";
+                    $params[$prefix . 'active1'] = ENROL_USER_ACTIVE;
+                    $params[$prefix . 'enabled1'] = ENROL_INSTANCE_ENABLED;
+                }
             }
 
             $now = round(time(), -2); // Rounding helps caching in DB.

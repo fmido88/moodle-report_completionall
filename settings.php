@@ -25,7 +25,10 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
-    $settings->add(new admin_setting_configcheckbox('report_completionall/hidecorereports',
-            new lang_string('hidecorereports', 'report_completionall'),
-            new lang_string('hidecorereports_desc', 'report_completionall'), 0));
+    $settings->add(new admin_setting_configcheckbox(
+        'report_completionall/hidecorereports',
+        new lang_string('hidecorereports', 'report_completionall'),
+        new lang_string('hidecorereports_desc', 'report_completionall'),
+        0
+    ));
 }

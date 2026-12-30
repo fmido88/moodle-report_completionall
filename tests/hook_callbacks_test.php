@@ -114,8 +114,13 @@ final class hook_callbacks_test extends \advanced_testcase {
         global $DB;
         $teacher = $this->getDataGenerator()->create_and_enrol($this->course, 'editingteacher');
         $role = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
-        assign_capability('report/completionall:view', CAP_PROHIBIT, $role,
-                \context_course::instance($this->course->id), true);
+        assign_capability(
+            'report/completionall:view',
+            CAP_PROHIBIT,
+            $role,
+            \context_course::instance($this->course->id),
+            true
+        );
         $this->setUser($teacher);
         set_config('hidecorereports', 1, 'report_completionall');
 

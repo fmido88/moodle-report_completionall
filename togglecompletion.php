@@ -28,7 +28,7 @@
  * @package report_completionall
  */
 
-require_once(__DIR__.'/../../config.php');
+require_once(__DIR__ . '/../../config.php');
 
 // Parameters.
 $cmid = optional_param('id', 0, PARAM_INT);
@@ -85,9 +85,7 @@ if ($courseid) {
         } else {
             redirect(new moodle_url('/report/completionall/index.php', ['course' => $course->id]));
         }
-
     } else {
-
         // Confirm with user.
         if ($confirm && confirm_sesskey()) {
             $completion = $completion->get_completion($USER->id, COMPLETION_CRITERIA_TYPE_SELF);
@@ -103,7 +101,7 @@ if ($courseid) {
 
             $completion->mark_complete();
 
-            redirect($CFG->wwwroot.'/course/view.php?id='.$courseid);
+            redirect($CFG->wwwroot . '/course/view.php?id=' . $courseid);
             return;
         }
 
@@ -112,9 +110,14 @@ if ($courseid) {
         $PAGE->set_heading($course->fullname);
         $PAGE->navbar->add($strconfirm);
         echo $OUTPUT->header();
-        $buttoncontinue = new single_button(new moodle_url('/course/togglecompletion.php',
-                                            ['course' => $courseid, 'confirm' => 1, 'sesskey' => sesskey()]),
-                                            get_string('yes'), 'post');
+        $buttoncontinue = new single_button(
+            new moodle_url(
+                '/course/togglecompletion.php',
+                ['course' => $courseid, 'confirm' => 1, 'sesskey' => sesskey()]
+            ),
+            get_string('yes'),
+            'post'
+        );
         $buttoncancel   = new single_button(new moodle_url('/course/view.php', ['id' => $courseid]), get_string('no'), 'get');
         echo $OUTPUT->confirm($strconfirm, $buttoncontinue, $buttoncancel);
         echo $OUTPUT->footer();
@@ -126,7 +129,7 @@ $targetstate = required_param('completionstate', PARAM_INT);
 
 $PAGE->set_url('/course/togglecompletion.php', ['id' => $cmid, 'completionstate' => $targetstate]);
 
-switch($targetstate) {
+switch ($targetstate) {
     case COMPLETION_COMPLETE:
     case COMPLETION_INCOMPLETE:
         break;
@@ -170,4 +173,3 @@ if ($backto = optional_param('backto', null, PARAM_URL)) {
 } else {
     redirect(course_get_url($course, $cm->sectionnum));
 }
-

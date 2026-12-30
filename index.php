@@ -26,7 +26,7 @@
 
 use core\report_helper;
 
-require_once(__DIR__.'/../../config.php');
+require_once(__DIR__ . '/../../config.php');
 require_once("{$CFG->libdir}/completionlib.php");
 
 // Configuration.
@@ -41,7 +41,8 @@ $format    = optional_param('format', '', PARAM_ALPHA);
 $sort      = optional_param('sort', '', PARAM_ALPHA);
 $edituser  = optional_param('edituser', 0, PARAM_INT);
 $enrolstat = report_completionall\completion_info::clean_enrolstat(
-        optional_param('enrolstat', 'all', PARAM_ALPHA));
+    optional_param('enrolstat', 'all', PARAM_ALPHA)
+);
 
 $course = $DB->get_record('course', ['id' => $courseid], '*', MUST_EXIST);
 $context = context_course::instance($course->id);
@@ -53,7 +54,8 @@ if ($sort !== '') {
 $PAGE->set_url($url);
 // Highlight the report in the navigation whatever the filters are.
 $PAGE->navigation->override_active_url(
-        new moodle_url('/report/completionall/index.php', ['course' => $course->id]));
+    new moodle_url('/report/completionall/index.php', ['course' => $course->id])
+);
 $PAGE->set_pagelayout('report');
 
 $firstnamesort = ($sort == 'firstname');
@@ -97,7 +99,7 @@ $completion = new report_completionall\completion_info($course, $enrolstat);
 
 
 if (!$completion->has_criteria()) {
-    throw new \moodle_exception('nocriteriaset', 'completion', $CFG->wwwroot.'/course/report.php?id='.$course->id);
+    throw new \moodle_exception('nocriteriaset', 'completion', $CFG->wwwroot . '/course/report.php?id=' . $course->id);
 }
 
 // Get criteria and put in correct order.
@@ -112,8 +114,10 @@ foreach ($completion->get_criteria(COMPLETION_CRITERIA_TYPE_ACTIVITY) as $criter
 }
 
 foreach ($completion->get_criteria() as $criterion) {
-    if (!in_array($criterion->criteriatype, [
-            COMPLETION_CRITERIA_TYPE_COURSE, COMPLETION_CRITERIA_TYPE_ACTIVITY])) {
+    if (
+        !in_array($criterion->criteriatype, [
+            COMPLETION_CRITERIA_TYPE_COURSE, COMPLETION_CRITERIA_TYPE_ACTIVITY])
+    ) {
         $criteria[] = $criterion;
     }
 }
@@ -128,7 +132,6 @@ if (!$csv) {
     $rcriteria = $completion->get_criteria(COMPLETION_CRITERIA_TYPE_ROLE);
 
     if (!empty($rcriteria)) {
-
         foreach ($rcriteria as $rcriterion) {
             $users = get_role_users($rcriterion->role, $context, true);
 
@@ -146,13 +149,11 @@ if (!$csv) {
  * Setup page header
  */
 if ($csv) {
-
     $shortname = format_string($course->shortname, true, ['context' => $context]);
     $shortname = preg_replace('/[^a-z0-9-]/', '_', core_text::strtolower(strip_tags($shortname)));
 
     $export = new csv_export_writer('comma', '"', 'application/download', $excel);
-    $export->set_filename('completion-'.$shortname);
-
+    $export->set_filename('completion-' . $shortname);
 } else {
     // Navigation and header.
     $strcompletion = get_string('coursecompletion');
@@ -206,12 +207,12 @@ $whereparams = [];
 
 if ($sifirst !== 'all') {
     $where[] = $DB->sql_like('u.firstname', ':sifirst', false, false);
-    $whereparams['sifirst'] = $sifirst.'%';
+    $whereparams['sifirst'] = $sifirst . '%';
 }
 
 if ($silast !== 'all') {
     $where[] = $DB->sql_like('u.lastname', ':silast', false, false);
-    $whereparams['silast'] = $silast.'%';
+    $whereparams['silast'] = $silast . '%';
 }
 
 // Get user match count.
@@ -261,20 +262,19 @@ if ($silast !== 'all') {
 
 // Do we need a paging bar?
 if ($total > COMPLETION_REPORT_PAGE) {
-
     $pageurl = new moodle_url($url, $nameparams);
-    $pagelink = function($pagestart, $text, $attributes = []) use ($pageurl) {
+    $pagelink = function ($pagestart, $text, $attributes = []) use ($pageurl) {
         return html_writer::link(new moodle_url($pageurl, ['start' => $pagestart]), $text, $attributes);
     };
 
     // Paging bar.
     $pagingbar .= '<div class="paging">';
-    $pagingbar .= get_string('page').': ';
+    $pagingbar .= get_string('page') . ': ';
 
     // Display previous link.
     if ($start > 0) {
         $pstart = max($start - COMPLETION_REPORT_PAGE, 0);
-        $pagingbar .= '('.$pagelink($pstart, get_string('previous'), ['class' => 'previous']).')&nbsp;';
+        $pagingbar .= '(' . $pagelink($pstart, get_string('previous'), ['class' => 'previous']) . ')&nbsp;';
     }
 
     // Create page links.
@@ -284,9 +284,9 @@ if ($total > COMPLETION_REPORT_PAGE) {
         $curpage++;
 
         if ($curstart == $start) {
-            $pagingbar .= '&nbsp;'.$curpage.'&nbsp;';
+            $pagingbar .= '&nbsp;' . $curpage . '&nbsp;';
         } else {
-            $pagingbar .= '&nbsp;'.$pagelink($curstart, $curpage).'&nbsp;';
+            $pagingbar .= '&nbsp;' . $pagelink($curstart, $curpage) . '&nbsp;';
         }
 
         $curstart += COMPLETION_REPORT_PAGE;
@@ -295,7 +295,7 @@ if ($total > COMPLETION_REPORT_PAGE) {
     // Display next link.
     $nstart = $start + COMPLETION_REPORT_PAGE;
     if ($nstart < $total) {
-        $pagingbar .= '&nbsp;('.$pagelink($nstart, get_string('next'), ['class' => 'next']).')';
+        $pagingbar .= '&nbsp;(' . $pagelink($nstart, get_string('next'), ['class' => 'next']) . ')';
     }
 
     $pagingbar .= '</div>';
@@ -310,7 +310,7 @@ if (!$csv) {
     print '<br class="clearer"/>';
 
     $totalheader = ($total == $grandtotal) ? $total : "{$total}/{$grandtotal}";
-    echo $OUTPUT->heading(get_string('allparticipants').": {$totalheader}", 3);
+    echo $OUTPUT->heading(get_string('allparticipants') . ": {$totalheader}", 3);
 
     print $pagingbar;
 
@@ -324,14 +324,13 @@ if (!$csv) {
         completionreport" cellpadding="5" border="1">';
 
     // Print criteria group names.
-    print PHP_EOL.'<thead><tr style="vertical-align: top">';
+    print PHP_EOL . '<thead><tr style="vertical-align: top">';
     echo '<th scope="row" class="rowheader" colspan="' . $leftcols . '">' .
             get_string('criteriagroup', 'completion') . '</th>';
 
     $currentgroup = false;
     $colcount = 0;
     for ($i = 0; $i <= count($criteria); $i++) {
-
         if (isset($criteria[$i])) {
             $criterion = $criteria[$i];
 
@@ -343,8 +342,8 @@ if (!$csv) {
 
         // Print header cell.
         if ($colcount) {
-            print '<th scope="col" colspan="'.$colcount.'" class="colheader criteriagroup">'
-                    .$currentgroup->get_type_title().'</th>';
+            print '<th scope="col" colspan="' . $colcount . '" class="colheader criteriagroup">'
+                    . $currentgroup->get_type_title() . '</th>';
         }
 
         if (isset($criteria[$i])) {
@@ -355,19 +354,18 @@ if (!$csv) {
     }
 
     // Overall course completion status.
-    print '<th style="text-align: center;">'.get_string('course').'</th>';
+    print '<th style="text-align: center;">' . get_string('course') . '</th>';
 
     print '</tr>';
 
     // Print aggregation methods.
-    print PHP_EOL.'<tr style="vertical-align: top">';
+    print PHP_EOL . '<tr style="vertical-align: top">';
     echo '<th scope="row" class="rowheader" colspan="' . $leftcols . '">' .
-            get_string('aggregationmethod', 'completion').'</th>';
+            get_string('aggregationmethod', 'completion') . '</th>';
 
     $currentgroup = false;
     $colcount = 0;
     for ($i = 0; $i <= count($criteria); $i++) {
-
         if (isset($criteria[$i])) {
             $criterion = $criteria[$i];
 
@@ -390,12 +388,11 @@ if (!$csv) {
                 $method = $completion->get_aggregation_method($currentgroup->criteriatype);
 
                 $method = $method == 1 ? get_string('all') : get_string('any');
-
             } else {
                 $method = '-';
             }
 
-            print '<th scope="col" colspan="'.$colcount.'" class="colheader aggheader">'.$method.'</th>';
+            print '<th scope="col" colspan="' . $colcount . '" class="colheader aggheader">' . $method . '</th>';
         }
 
         if (isset($criteria[$i])) {
@@ -418,8 +415,7 @@ if (!$csv) {
 
     // Print criteria titles.
     if (COMPLETION_REPORT_COL_TITLES) {
-
-        print PHP_EOL.'<tr>';
+        print PHP_EOL . '<tr>';
         echo '<th scope="row" class="rowheader" colspan="' . $leftcols . '">' .
                 get_string('criteria', 'completion') . '</th>';
 
@@ -427,14 +423,14 @@ if (!$csv) {
             // Get criteria details.
             $details = $criterion->get_title_detailed();
             print '<th scope="col" class="colheader criterianame">';
-            print '<div class="rotated-text-container"><span class="rotated-text">'.$details.'</span></div>';
+            print '<div class="rotated-text-container"><span class="rotated-text">' . $details . '</span></div>';
             print '</th>';
         }
 
         // Overall course completion status.
         print '<th scope="col" class="colheader criterianame">';
         print '<div class="rotated-text-container"><span class="rotated-text">'
-                    .get_string('coursecomplete', 'completion').'</span></div>';
+                    . get_string('coursecomplete', 'completion') . '</span></div>';
         print '</th></tr>';
     }
 
@@ -447,10 +443,10 @@ if (!$csv) {
     $sorturl = new moodle_url($url, $nameparams);
     if ($firstnamesort) {
         $sorturl->remove_params('sort');
-        print get_string('firstname').' / '.html_writer::link($sorturl, get_string('lastname'));
+        print get_string('firstname') . ' / ' . html_writer::link($sorturl, get_string('lastname'));
     } else {
         $sorturl->param('sort', 'firstname');
-        print html_writer::link($sorturl, get_string('firstname')).' / '.get_string('lastname');
+        print html_writer::link($sorturl, get_string('firstname')) . ' / ' . get_string('lastname');
     }
     print '</th>';
 
@@ -464,17 +460,14 @@ if (!$csv) {
 
     // Print criteria icons.
     foreach ($criteria as $criterion) {
-
         // Generate icon details.
         $iconlink = '';
         $iconalt = ''; // Required.
         $iconattributes = ['class' => 'icon'];
         switch ($criterion->criteriatype) {
-
             case COMPLETION_CRITERIA_TYPE_ACTIVITY:
-
                 // Display icon.
-                $iconlink = $CFG->wwwroot.'/mod/'.$criterion->module.'/view.php?id='.$criterion->moduleinstance;
+                $iconlink = $CFG->wwwroot . '/mod/' . $criterion->module . '/view.php?id=' . $criterion->moduleinstance;
                 $iconattributes['title'] = $modinfo->cms[$criterion->moduleinstance]->get_formatted_name();
                 $iconalt = get_string('modulename', $criterion->module);
                 break;
@@ -484,7 +477,7 @@ if (!$csv) {
                 $crs = $DB->get_record('course', ['id' => $criterion->courseinstance]);
 
                 // Display icon.
-                $iconlink = $CFG->wwwroot.'/course/view.php?id='.$criterion->courseinstance;
+                $iconlink = $CFG->wwwroot . '/course/view.php?id=' . $criterion->courseinstance;
                 $iconattributes['title'] = format_string($crs->fullname, true, [
                                                 'context' => context_course::instance($crs->id, MUST_EXIST),
                                             ]);
@@ -508,7 +501,7 @@ if (!$csv) {
         // Print icon and cell.
         print '<th class="criteriaicon">';
 
-        print ($iconlink ? '<a href="'.$iconlink.'" title="'.$iconattributes['title'].'">' : '');
+        print ($iconlink ? '<a href="' . $iconlink . '" title="' . $iconattributes['title'] . '">' : '');
         print $OUTPUT->render($criterion->get_icon($iconalt, $iconattributes));
         print ($iconlink ? '</a>' : '');
 
@@ -535,14 +528,15 @@ if (!$csv) {
     $row[] = get_string('enrol_status', 'report_completionall');
     // Add activity headers.
     foreach ($criteria as $criterion) {
-
         // Handle activity completion differently.
         if ($criterion->criteriatype == COMPLETION_CRITERIA_TYPE_ACTIVITY) {
-
             // Load activity.
             $mod = $criterion->get_mod_instance();
-            $row[] = $formattedname = format_string($mod->name, true,
-                    ['context' => context_module::instance($criterion->moduleinstance)]);
+            $row[] = $formattedname = format_string(
+                $mod->name,
+                true,
+                ['context' => context_module::instance($criterion->moduleinstance)]
+            );
             $row[] = $formattedname . ' - ' . get_string('completiondate', 'report_completionall');
         } else {
             // Handle all other criteria.
@@ -558,7 +552,7 @@ if (!$csv) {
 
 // Display a row for each user.
 foreach ($progress as $user) {
-    $enrolstatus = get_string('enrol_'.$user->enrolstatus, 'report_completionall');
+    $enrolstatus = get_string('enrol_' . $user->enrolstatus, 'report_completionall');
     // User name.
     if ($csv) {
         $row = [];
@@ -569,7 +563,7 @@ foreach ($progress as $user) {
         }
         $row[] = clean_param($enrolstatus, PARAM_NOTAGS);
     } else {
-        print PHP_EOL.'<tr id="user-'.$user->id.'">';
+        print PHP_EOL . '<tr id="user-' . $user->id . '">';
 
         if (completion_can_view_data($user->id, $course) && $user->enrolstatus == 'active') {
             $userurl = new moodle_url('/blocks/completionstatus/details.php', ['course' => $course->id, 'user' => $user->id]);
@@ -580,20 +574,18 @@ foreach ($progress as $user) {
         print '<th scope="row"><a href="' . $userurl->out() . '">' .
             fullname($user, has_capability('moodle/site:viewfullnames', $context)) . '</a></th>';
         foreach ($extrafields as $field) {
-            echo '<td>'.s($user->{$field}).'</td>';
+            echo '<td>' . s($user->{$field}) . '</td>';
         }
-        echo '<td>'.$enrolstatus.'</td>';
+        echo '<td>' . $enrolstatus . '</td>';
     }
 
     // Progress for each course completion criteria.
     foreach ($criteria as $criterion) {
-
         $criteriacompletion = $completion->get_user_completion($user->id, $criterion);
         $iscomplete = $criteriacompletion->is_complete();
 
         // Handle activity completion differently.
         if ($criterion->criteriatype == COMPLETION_CRITERIA_TYPE_ACTIVITY) {
-
             // Load activity.
             $activity = $modinfo->cms[$criterion->moduleinstance];
 
@@ -612,7 +604,7 @@ foreach ($progress as $user) {
             }
 
             // Work out how it corresponds to an icon.
-            switch($state) {
+            switch ($state) {
                 case COMPLETION_INCOMPLETE:
                     $completiontype = 'n';
                     break;
@@ -628,9 +620,9 @@ foreach ($progress as $user) {
             }
 
             $auto = $activity->completion == COMPLETION_TRACKING_AUTOMATIC;
-            $completionicon = 'completion-'.($auto ? 'auto' : 'manual').'-'.$completiontype;
+            $completionicon = 'completion-' . ($auto ? 'auto' : 'manual') . '-' . $completiontype;
 
-            $describe = get_string('completion-'.$completiontype, 'completion');
+            $describe = get_string('completion-' . $completiontype, 'completion');
             $a = new StdClass();
             $a->state     = $describe;
             $a->date      = $date;
@@ -654,9 +646,9 @@ foreach ($progress as $user) {
 
         // Handle all other criteria.
         $completiontype = $iscomplete ? 'y' : 'n';
-        $completionicon = 'completion-auto-'.$completiontype;
+        $completionicon = 'completion-auto-' . $completiontype;
 
-        $describe = get_string('completion-'.$completiontype, 'completion');
+        $describe = get_string('completion-' . $completiontype, 'completion');
 
         $a = new stdClass();
         $a->state    = $describe;
@@ -674,11 +666,10 @@ foreach ($progress as $user) {
         if ($csv) {
             $row[] = $a->date;
         } else {
-
             print '<td class="completion-progresscell">';
 
             if ($allowmarkingcriteria === $criterion->id) {
-                $describe = get_string('completion-'.$completiontype, 'completion');
+                $describe = get_string('completion-' . $completiontype, 'completion');
 
                 $toggleurl = new moodle_url(
                     '/report/completionall/togglecompletion.php',
@@ -690,8 +681,8 @@ foreach ($progress as $user) {
                     ]
                 );
 
-                print '<a href="'.$toggleurl->out().'" title="'
-                    .s(get_string('clicktomarkusercomplete', 'report_completionall')).'">' .
+                print '<a href="' . $toggleurl->out() . '" title="'
+                    . s(get_string('clicktomarkusercomplete', 'report_completionall')) . '">' .
                     $OUTPUT->pix_icon('i/completion-manual-' . ($iscomplete ? 'y' : 'n'), $describe) . '</a>';
             } else {
                 print $OUTPUT->pix_icon('i/' . $completionicon, $fulldescribe);
@@ -712,9 +703,9 @@ foreach ($progress as $user) {
     $ccompletion = new completion_completion($params);
     $completiontype = $ccompletion->is_complete() ? 'y' : 'n';
 
-    $describe = get_string('completion-'.$completiontype, 'completion');
+    $describe = get_string('completion-' . $completiontype, 'completion');
 
-    $a = new StdClass;
+    $a = new StdClass();
 
     if ($ccompletion->is_complete()) {
         $a->date = userdate($ccompletion->timecompleted, $dateformat);
@@ -730,7 +721,6 @@ foreach ($progress as $user) {
     if ($csv) {
         $row[] = $a->date;
     } else {
-
         print '<td class="completion-progresscell">';
 
         // Display course completion status icon.
@@ -758,8 +748,8 @@ $csvurl = new moodle_url($url, ['format' => 'csv']);
 $excelurl = new moodle_url($url, ['format' => 'excelcsv']);
 
 print '<ul class="export-actions">';
-print '<li><a href="'.$csvurl->out().'">'.get_string('csvdownload', 'completion').'</a></li>';
-print '<li><a href="'.$excelurl->out().'">'.get_string('excelcsvdownload', 'completion').'</a></li>';
+print '<li><a href="' . $csvurl->out() . '">' . get_string('csvdownload', 'completion') . '</a></li>';
+print '<li><a href="' . $excelurl->out() . '">' . get_string('excelcsvdownload', 'completion') . '</a></li>';
 print '</ul>';
 
 echo $OUTPUT->footer($course);

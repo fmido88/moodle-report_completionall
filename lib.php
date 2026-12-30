@@ -33,14 +33,20 @@
 function report_completionall_extend_navigation_course($navigation, $course, $context) {
     global $CFG;
 
-    require_once($CFG->libdir.'/completionlib.php');
+    require_once($CFG->libdir . '/completionlib.php');
 
     if (has_capability('report/completionall:view', $context)) {
         $completion = new report_completionall\completion_info($course);
         if ($completion->is_enabled() && $completion->has_criteria()) {
             $url = new moodle_url('/report/completionall/index.php', ['course' => $course->id]);
-            $navigation->add(get_string('pluginname', 'report_completionall'), $url,
-                            navigation_node::TYPE_SETTING, null, null, new pix_icon('i/report', ''));
+            $navigation->add(
+                get_string('pluginname', 'report_completionall'),
+                $url,
+                navigation_node::TYPE_SETTING,
+                null,
+                null,
+                new pix_icon('i/report', '')
+            );
         }
 
         $showonnavigation = report_completionall\completion_info::can_view_progress($context);
@@ -52,8 +58,14 @@ function report_completionall_extend_navigation_course($navigation, $course, $co
         $showonnavigation = ($showonnavigation && $completion->is_enabled() && $completion->has_activities());
         if ($showonnavigation) {
             $url = new moodle_url('/report/completionall/progress.php', ['course' => $course->id]);
-            $navigation->add(get_string('progress_report', 'report_completionall'), $url,
-                            navigation_node::TYPE_SETTING, null, null, new pix_icon('i/report', ''));
+            $navigation->add(
+                get_string('progress_report', 'report_completionall'),
+                $url,
+                navigation_node::TYPE_SETTING,
+                null,
+                null,
+                new pix_icon('i/report', '')
+            );
         }
     }
 }
@@ -69,9 +81,9 @@ function report_completionall_page_type_list($pagetype, $parentcontext, $current
     $array = [
         '*'                       => get_string('page-x', 'pagetype'),
         'report-*'                => get_string('page-report-x', 'pagetype'),
-        'report-completionall-*'     => get_string('page-report-completionall-x',  'report_completionall'),
-        'report-completionall-index' => get_string('page-report-completionall-index',  'report_completionall'),
-        'report-completionall-progress'   => get_string('page-report-progress-index',  'report_progress'),
+        'report-completionall-*'     => get_string('page-report-completionall-x', 'report_completionall'),
+        'report-completionall-index' => get_string('page-report-completionall-index', 'report_completionall'),
+        'report-completionall-progress'   => get_string('page-report-progress-index', 'report_progress'),
     ];
     return $array;
 }

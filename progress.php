@@ -53,7 +53,8 @@ $activityinclude = optional_param('activityinclude', 'all', PARAM_TEXT);
 $activityorder = optional_param('activityorder', 'orderincourse', PARAM_TEXT);
 $activitysection = optional_param('activitysection', -1, PARAM_INT);
 $enrolstat = report_completionall\completion_info::clean_enrolstat(
-        optional_param('enrolstat', 'all', PARAM_ALPHA));
+    optional_param('enrolstat', 'all', PARAM_ALPHA)
+);
 
 // Whether to show extra user identity information.
 $userfields = \core_user\fields::for_identity($context);
@@ -113,8 +114,12 @@ if ($group === 0 && $course->groupmode == SEPARATEGROUPS) {
 // Get data on activities and progress of all users, and give error if we've.
 // nothing to display (no users or no activities).
 $completion = new report_completionall\completion_info($course, $enrolstat);
-list($activitytypes, $activities) = helper::get_activities_to_show(
-        $completion, $activityinclude, $activityorder, $activitysection);
+[$activitytypes, $activities] = helper::get_activities_to_show(
+    $completion,
+    $activityinclude,
+    $activityorder,
+    $activitysection
+);
 $output = $PAGE->get_renderer('report_progress');
 
 if ($sifirst !== 'all') {
@@ -142,12 +147,12 @@ $whereparams = [];
 
 if ($sifirst !== 'all') {
     $where[] = $DB->sql_like('u.firstname', ':sifirst', false, false);
-    $whereparams['sifirst'] = $sifirst.'%';
+    $whereparams['sifirst'] = $sifirst . '%';
 }
 
 if ($silast !== 'all') {
     $where[] = $DB->sql_like('u.lastname', ':silast', false, false);
-    $whereparams['silast'] = $silast.'%';
+    $whereparams['silast'] = $silast . '%';
 }
 
 // Get user match count.
@@ -196,7 +201,7 @@ if ($dataformat !== '' && $grandtotal && count($activities) > 0) {
         foreach ($extrafields as $field) {
             $row[$field] = $user->{$field};
         }
-        $row['enrolstatus'] = strip_tags(get_string('enrol_'.$user->enrolstatus, 'report_completionall'));
+        $row['enrolstatus'] = strip_tags(get_string('enrol_' . $user->enrolstatus, 'report_completionall'));
 
         foreach ($activities as $activity) {
             $thisprogress = $user->progress[$activity->id] ?? null;
@@ -309,9 +314,9 @@ if (!$grandtotal) {
 }
 
 // Build link for paging.
-$link = $CFG->wwwroot.'/report/completionall/progress.php?course='.$course->id;
+$link = $CFG->wwwroot . '/report/completionall/progress.php?course=' . $course->id;
 if (strlen($sort)) {
-    $link .= '&amp;sort='.$sort;
+    $link .= '&amp;sort=' . $sort;
 }
 $link .= '&amp;start=';
 
@@ -385,16 +390,16 @@ foreach ($activities as $activity) {
     $displayname = format_string($activity->name, true, ['context' => $activity->context]);
 
     $shortenedname = shorten_text($displayname);
-    print '<th scope="col" class="completion-header '.$datepassedclass.'">'.
-        '<a href="'.$CFG->wwwroot.'/mod/'.$activity->modname.
-        '/view.php?id='.$activity->id.'" title="' . s($displayname) . '">'.
-        '<div class="rotated-text-container"><span class="rotated-text">'.$shortenedname.'</span></div>'.
-        '<div class="modicon">'.
+    print '<th scope="col" class="completion-header ' . $datepassedclass . '">' .
+        '<a href="' . $CFG->wwwroot . '/mod/' . $activity->modname .
+        '/view.php?id=' . $activity->id . '" title="' . s($displayname) . '">' .
+        '<div class="rotated-text-container"><span class="rotated-text">' . $shortenedname . '</span></div>' .
+        '<div class="modicon">' .
         $OUTPUT->image_icon('monologo', get_string('modulename', $activity->modname), $activity->modname) .
-        '</div>'.
+        '</div>' .
         '</a>';
     if ($activity->completionexpected) {
-        print '<div class="completion-expected"><span>'.$datetext.'</span></div>';
+        print '<div class="completion-expected"><span>' . $datetext . '</span></div>';
     }
     print '</th>';
     $formattedactivities[$activity->id] = (object)[
@@ -407,7 +412,7 @@ print '</tr></thead><tbody>';
 
 // Row for each user.
 foreach ($progress as $user) {
-    $enrolstatus = get_string('enrol_'.$user->enrolstatus, 'report_completionall');
+    $enrolstatus = get_string('enrol_' . $user->enrolstatus, 'report_completionall');
     // User name.
     print '<tr><th scope="row"><a href="' . $CFG->wwwroot . '/user/view.php?id=' .
         $user->id . '&amp;course=' . $course->id . '">' .
@@ -419,7 +424,6 @@ foreach ($progress as $user) {
 
     // Progress for each activity.
     foreach ($activities as $activity) {
-
         // Get progress information and state.
         if (array_key_exists($activity->id, $user->progress)) {
             $thisprogress = $user->progress[$activity->id];
@@ -433,22 +437,22 @@ foreach ($progress as $user) {
         }
 
         // Work out how it corresponds to an icon.
-        switch($state) {
-            case COMPLETION_INCOMPLETE :
-                $completiontype = 'n'.($overrideby ? '-override' : '');
+        switch ($state) {
+            case COMPLETION_INCOMPLETE:
+                $completiontype = 'n' . ($overrideby ? '-override' : '');
                 break;
-            case COMPLETION_COMPLETE :
-                $completiontype = 'y'.($overrideby ? '-override' : '');
+            case COMPLETION_COMPLETE:
+                $completiontype = 'y' . ($overrideby ? '-override' : '');
                 break;
-            case COMPLETION_COMPLETE_PASS :
+            case COMPLETION_COMPLETE_PASS:
                 $completiontype = 'pass';
                 break;
-            case COMPLETION_COMPLETE_FAIL :
+            case COMPLETION_COMPLETE_FAIL:
                 $completiontype = 'fail';
                 break;
         }
         $completiontrackingstring = $activity->completion == COMPLETION_TRACKING_AUTOMATIC ? 'auto' : 'manual';
-        $completionicon = 'completion-' . $completiontrackingstring. '-' . $completiontype;
+        $completionicon = 'completion-' . $completiontrackingstring . '-' . $completiontype;
 
         if ($overrideby) {
             $overridebyuser = \core_user::get_user($overrideby, '*', MUST_EXIST);
@@ -456,7 +460,7 @@ foreach ($progress as $user) {
         } else {
             $describe = get_string('completion-' . $completiontype, 'completion');
         }
-        $a = new StdClass;
+        $a = new StdClass();
         $a->state = $describe;
         $a->date = $date;
         $a->user = fullname($user, has_capability('moodle/site:viewfullnames', $context));
@@ -464,8 +468,10 @@ foreach ($progress as $user) {
         $fulldescribe = get_string('progress-title', 'completion', $a);
 
         $celltext = $OUTPUT->pix_icon('i/' . $completionicon, s($fulldescribe));
-        if (has_capability('moodle/course:overridecompletion', $context) &&
-                $state != COMPLETION_COMPLETE_PASS && $state != COMPLETION_COMPLETE_FAIL) {
+        if (
+            has_capability('moodle/course:overridecompletion', $context) &&
+                $state != COMPLETION_COMPLETE_PASS && $state != COMPLETION_COMPLETE_FAIL
+        ) {
             $newstate = ($state == COMPLETION_COMPLETE) ? COMPLETION_INCOMPLETE : COMPLETION_COMPLETE;
             $changecompl = $user->id . '-' . $activity->id . '-' . $newstate;
             $changeurl = new moodle_url($PAGE->url, ['sesskey' => sesskey()]);
@@ -478,7 +484,7 @@ foreach ($progress as $user) {
                 'role' => 'button',
             ]);
         }
-        print '<td class="completion-progresscell '.$formattedactivities[$activity->id]->datepassedclass.'">'.
+        print '<td class="completion-progresscell ' . $formattedactivities[$activity->id]->datepassedclass . '">' .
             $celltext . '</td>';
     }
 

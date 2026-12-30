@@ -39,7 +39,6 @@ namespace report_completionall;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class completion_info extends \completion_info {
-
     /** @var \stdClass Course object passed during construction */
     public $course;
     /** @var array */
@@ -102,8 +101,10 @@ class completion_info extends \completion_info {
 
         // The same rule as the participants page: without this capability, only active users are shown.
         // Every list, count and export goes through this filter, whatever the address asks for.
-        $this->onlyactiveallowed = !has_capability('moodle/course:viewsuspendedusers',
-                \context_course::instance($course->id));
+        $this->onlyactiveallowed = !has_capability(
+            'moodle/course:viewsuspendedusers',
+            \context_course::instance($course->id)
+        );
         if ($this->onlyactiveallowed) {
             $this->enrolstat = self::STAT_ONLY_ACTIVE;
         }
@@ -173,10 +174,14 @@ class completion_info extends \completion_info {
      */
     public function is_tracked_user($userid) {
         if ($this->onlyactiveallowed) {
-            return is_enrolled(\context_course::instance($this->course->id), $userid,
-                                    'moodle/course:isincompletionreports', true);
+            return is_enrolled(
+                \context_course::instance($this->course->id),
+                $userid,
+                'moodle/course:isincompletionreports',
+                true
+            );
         }
-        switch(get_user_preferences('report_completion_all_enrolstat', 'all')) {
+        switch (get_user_preferences('report_completion_all_enrolstat', 'all')) {
             case 'all':
             case 'suspended':
             case 'notcurrent':
@@ -190,8 +195,12 @@ class completion_info extends \completion_info {
             default:
                 $onlyactive = false;
         }
-        return is_enrolled(\context_course::instance($this->course->id), $userid,
-                                    'moodle/course:isincompletionreports', $onlyactive);
+        return is_enrolled(
+            \context_course::instance($this->course->id),
+            $userid,
+            'moodle/course:isincompletionreports',
+            $onlyactive
+        );
     }
     /**
      * Returns array with sql joins and parameters returning all ids
@@ -265,13 +274,12 @@ class completion_info extends \completion_info {
             $enrolconditionssql = implode(" AND ", $enrolconditions);
             $ejoin = "JOIN {enrol} {$prefix}e ON ($enrolconditionssql)";
 
-            $params[$prefix.'courseid'] = $coursecontext->instanceid;
+            $params[$prefix . 'courseid'] = $coursecontext->instanceid;
 
             if (($statactive && $current) || $all) {
                 $joins[] = "JOIN {user_enrolments} {$prefix}ue ON {$prefix}ue.userid = $useridcolumn";
                 $joins[] = $ejoin;
                 $wheres[] = "$where1 AND $where2";
-
             } else {
                 // Users either suspended or not active.
                 // Consider multiple enrols where one is not suspended or plain role_assign.
@@ -319,7 +327,6 @@ class completion_info extends \completion_info {
                 $chekingparams[$prefix . 'now2'] = $now;
             }
             $params = array_merge($params, $chekingparams);
-
         }
 
         $joins = implode("\n", $joins);
@@ -348,11 +355,13 @@ class completion_info extends \completion_info {
      * @param int $enrolid The enrolment ID. If not 0, only users enrolled using this enrolment method will be returned.
      * @return \core\dml\sql_join Contains joins, wheres, params and cannotmatchanyrows
      */
-    protected function get_enrolled_with_capabilities_join(\context $context,
-                                                            $prefix = '',
-                                                            $capability = '',
-                                                            $group = 0,
-                                                            $enrolid = 0) {
+    protected function get_enrolled_with_capabilities_join(
+        \context $context,
+        $prefix = '',
+        $capability = '',
+        $group = 0,
+        $enrolid = 0
+    ) {
         $uid = $prefix . 'u.id';
         $joins = [];
         $wheres = [];
@@ -400,8 +409,12 @@ class completion_info extends \completion_info {
      * @param int $enrolid The enrolment ID. If not 0, only users enrolled using this enrolment method will be returned.
      * @return array list($sql, $params)
      */
-    protected function get_enrolled_sql(\context $context, $withcapability = '', $groupid = 0,
-                            $enrolid = 0) {
+    protected function get_enrolled_sql(
+        \context $context,
+        $withcapability = '',
+        $groupid = 0,
+        $enrolid = 0
+    ) {
 
         // Use unique prefix just in case somebody makes some SQL magic with the result.
         static $i = 0;
@@ -409,7 +422,12 @@ class completion_info extends \completion_info {
         $prefix = 'eu' . $i . '_';
 
         $capjoin = $this->get_enrolled_with_capabilities_join(
-                $context, $prefix, $withcapability, $groupid, $enrolid);
+            $context,
+            $prefix,
+            $withcapability,
+            $groupid,
+            $enrolid
+        );
 
         $sql = "SELECT DISTINCT {$prefix}u.id
                 FROM {user} {$prefix}u
@@ -431,10 +449,11 @@ class completion_info extends \completion_info {
     public function get_num_tracked_users($where = '', $whereparams = [], $groupid = 0) {
         global $DB;
 
-        list($enrolledsql, $enrolledparams) = $this->get_enrolled_sql(
-                                                    \context_course::instance($this->course->id),
-                                                    'moodle/course:isincompletionreports',
-                                                    $groupid);
+        [$enrolledsql, $enrolledparams] = $this->get_enrolled_sql(
+            \context_course::instance($this->course->id),
+            'moodle/course:isincompletionreports',
+            $groupid
+        );
 
         $sql  = 'SELECT COUNT(eu.id) FROM (' . $enrolledsql . ') eu JOIN {user} u ON u.id = eu.id';
         if ($where) {
@@ -457,18 +476,27 @@ class completion_info extends \completion_info {
      * @param string $sort Order by clause (optional)
      * @param int $limitfrom Result start (optional)
      * @param int $limitnum Result max size (optional)
-     * @param \context $extracontext If set, includes extra user information fields
+     * @param \context|null $extracontext If set, includes extra user information fields
      *   as appropriate to display for current user in this context
      * @return array Array of user objects with user fields (including all identity fields)
      */
-    public function get_tracked_users($where = '', $whereparams = [], $groupid = 0,
-             $sort = '', $limitfrom = '', $limitnum = '', ?\context $extracontext = null) {
+    public function get_tracked_users(
+        $where = '',
+        $whereparams = [],
+        $groupid = 0,
+        $sort = '',
+        $limitfrom = '',
+        $limitnum = '',
+        ?\context $extracontext = null
+    ) {
         global $DB;
 
         $context = \context_course::instance($this->course->id);
-        list($enrolledsql, $params) = $this->get_enrolled_sql(
-                $context,
-                'moodle/course:isincompletionreports', $groupid);
+        [$enrolledsql, $params] = $this->get_enrolled_sql(
+            $context,
+            'moodle/course:isincompletionreports',
+            $groupid
+        );
 
         $userfieldsapi = \core_user\fields::for_identity($extracontext)->with_name()->excluding('id', 'idnumber');
         $fieldssql = $userfieldsapi->get_sql('u', true);
@@ -514,7 +542,7 @@ class completion_info extends \completion_info {
         // The same rounding as in the filtering query.
         $now = round(time(), -2);
         foreach (array_chunk(array_keys($users), 1000) as $userids) {
-            list($insql, $params) = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
+            [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED);
             $sql = "SELECT ue.id, ue.userid, ue.timestart, ue.timeend
                       FROM {user_enrolments} ue
                       JOIN {enrol} e ON e.id = ue.enrolid
@@ -542,7 +570,7 @@ class completion_info extends \completion_info {
     /**
      * Get course completion criteria
      *
-     * @param int $criteriatype Specific criteria type to return (optional)
+     * @param int|null $criteriatype Specific criteria type to return (optional)
      */
     public function get_criteria(?int $criteriatype = null): array {
 
@@ -587,7 +615,6 @@ class completion_info extends \completion_info {
         // If we are only after a specific criteria type.
         $criteria = [];
         foreach ($this->criteria as $criterion) {
-
             if ($criterion->criteriatype != $criteriatype) {
                 continue;
             }
@@ -614,19 +641,33 @@ class completion_info extends \completion_info {
      * @param string $sort Sort by
      * @param int $pagesize Number of users to actually return (optional)
      * @param int $start User to start at if paging (optional)
-     * @param \context $extracontext If set, includes extra user information fields as appropriate
+     * @param \context|null $extracontext If set, includes extra user information fields as appropriate
      *               to display for current user in this context
      * @return array[\stdClass] with ->total and ->start (same as $start) and ->users;
      *   an array of user objects (like mdl_user id, firstname, lastname)
      *   containing an additional ->progress array of coursemoduleid => completionstate
      */
-    public function get_progress_all($where = '', $whereparams = [], $groupid = 0,
-            $sort = '', $pagesize = '', $start = '', ?\context $extracontext = null) {
+    public function get_progress_all(
+        $where = '',
+        $whereparams = [],
+        $groupid = 0,
+        $sort = '',
+        $pagesize = '',
+        $start = '',
+        ?\context $extracontext = null
+    ) {
         global $CFG, $DB;
 
         // Get list of applicable users.
-        $users = $this->get_tracked_users($where, $whereparams, $groupid, $sort,
-                $start, $pagesize, $extracontext);
+        $users = $this->get_tracked_users(
+            $where,
+            $whereparams,
+            $groupid,
+            $sort,
+            $start,
+            $pagesize,
+            $extracontext
+        );
 
         // Get progress information for these users in groups of 1, 000 (if needed).
         // to avoid making the SQL IN too long.
@@ -641,7 +682,7 @@ class completion_info extends \completion_info {
         for ($i = 0; $i < count($userids); $i += 1000) {
             $blocksize = count($userids) - $i < 1000 ? count($userids) - $i : 1000;
 
-            list($insql, $params) = $DB->get_in_or_equal(array_slice($userids, $i, $blocksize));
+            [$insql, $params] = $DB->get_in_or_equal(array_slice($userids, $i, $blocksize));
             array_splice($params, 0, 0, [$this->course->id]);
             $rs = $DB->get_recordset_sql("
                 SELECT

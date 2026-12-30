@@ -83,8 +83,11 @@ final class completion_info_test extends \advanced_testcase {
         $self->enrol_user($disabledinstance, $this->users['expiredanddisabled'], $student);
         // Enrolled in the course, but the role is given at the category level only.
         $manual->enrol_user($manualinstance, $this->users['categoryrole']);
-        $generator->role_assign('student', $this->users['categoryrole'],
-                \context_coursecat::instance($this->course->category));
+        $generator->role_assign(
+            'student',
+            $this->users['categoryrole'],
+            \context_coursecat::instance($this->course->category)
+        );
     }
 
     /**
@@ -135,7 +138,7 @@ final class completion_info_test extends \advanced_testcase {
         $completion = new completion_info($this->course, $filter);
         $users = $completion->get_progress_all('', [], 0, 'u.lastname ASC', 0, 0);
 
-        $expectedids = array_map(function($name) {
+        $expectedids = array_map(function ($name) {
             return $this->users[$name];
         }, $expected);
         $this->assertEqualsCanonicalizing($expectedids, array_keys($users));
@@ -165,10 +168,12 @@ final class completion_info_test extends \advanced_testcase {
         $params = ['silast' => 'e%'];
         $users = $completion->get_progress_all($where, $params, 0, 'u.lastname ASC', 0, 0);
         $this->assertEqualsCanonicalizing(
-                [
+            [
                     $this->users['expired'], $this->users['expiredsuspended'],
                     $this->users['expiredandsuspended'], $this->users['expiredanddisabled'],
-                ], array_keys($users));
+            ],
+            array_keys($users)
+        );
         $this->assertEquals(4, $completion->get_num_tracked_users($where, $params));
     }
 
@@ -192,7 +197,7 @@ final class completion_info_test extends \advanced_testcase {
     public function test_suspended_users_need_the_capability(): void {
         $generator = $this->getDataGenerator();
         $active = ['active', 'mixed', 'tworoles', 'categoryrole'];
-        $activeids = array_map(function($name) {
+        $activeids = array_map(function ($name) {
             return $this->users[$name];
         }, $active);
 

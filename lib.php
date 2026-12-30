@@ -44,7 +44,7 @@ function report_completionall_extend_navigation_course($navigation, $course, $co
                             navigation_node::TYPE_SETTING, null, null, new pix_icon('i/report', ''));
         }
 
-        $showonnavigation = has_capability('report/progress:view', $context);
+        $showonnavigation = report_completionall\completion_info::can_view_progress($context);
         $group = groups_get_course_group($course, true); // Supposed to verify group.
         if ($group === 0 && $course->groupmode == SEPARATEGROUPS) {
             $showonnavigation = ($showonnavigation && has_capability('moodle/site:accessallgroups', $context));

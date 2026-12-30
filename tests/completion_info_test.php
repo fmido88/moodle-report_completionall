@@ -184,6 +184,34 @@ final class completion_info_test extends \advanced_testcase {
     }
 
     /**
+     * The activity report needs both the progress capability and the one of this plugin.
+     */
+    public function test_progress_report_needs_both_capabilities(): void {
+        $generator = $this->getDataGenerator();
+        $context = \context_course::instance($this->course->id);
+        $capabilities = completion_info::PROGRESS_CAPABILITIES;
+
+        foreach ([[$capabilities[0]], [$capabilities[1]], $capabilities] as $allowed) {
+            $roleid = $generator->create_role();
+            foreach ($allowed as $capability) {
+                assign_capability($capability, CAP_ALLOW, $roleid, $context);
+            }
+            $user = $generator->create_user();
+            role_assign($roleid, $user->id, $context);
+            $this->setUser($user);
+
+            $both = count($allowed) == 2;
+            $this->assertSame($both, completion_info::can_view_progress($context));
+            try {
+                completion_info::require_view_progress($context);
+                $this->assertTrue($both, 'No exception with ' . implode(', ', $allowed));
+            } catch (\required_capability_exception $e) {
+                $this->assertFalse($both, $e->getMessage());
+            }
+        }
+    }
+
+    /**
      * Unknown filter values fall back to all.
      */
     public function test_clean_enrolstat(): void {

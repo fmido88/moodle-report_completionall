@@ -107,7 +107,7 @@ $PAGE->set_pagelayout('report');
 require_login($course);
 
 // Check basic permission.
-require_capability('report/progress:view', $context);
+report_completionall\completion_info::require_view_progress($context);
 
 // Get group mode. The group menu is shown even when the course has no group mode.
 if ($course->groupmode == SEPARATEGROUPS) {

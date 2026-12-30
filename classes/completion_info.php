@@ -101,6 +101,34 @@ class completion_info extends \completion_info {
     }
 
     /**
+     * Capabilities needed to see the activity completion report, both for the page and its menu link.
+     * As in core, the report needs report/progress:view, and as it shows users who are not active
+     * it needs the capability of this plugin too.
+     */
+    public const PROGRESS_CAPABILITIES = ['report/completionall:view', 'report/progress:view'];
+
+    /**
+     * Can the current user see the activity completion report.
+     *
+     * @param \context $context course context
+     * @return bool
+     */
+    public static function can_view_progress(\context $context) {
+        return has_all_capabilities(self::PROGRESS_CAPABILITIES, $context);
+    }
+
+    /**
+     * Throw an exception if the current user cannot see the activity completion report.
+     *
+     * @param \context $context course context
+     */
+    public static function require_view_progress(\context $context) {
+        foreach (self::PROGRESS_CAPABILITIES as $capability) {
+            require_capability($capability, $context);
+        }
+    }
+
+    /**
      * Make sure that the enrolment status filter is one of the known values.
      *
      * @param string $enrolstat

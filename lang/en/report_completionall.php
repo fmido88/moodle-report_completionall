@@ -41,7 +41,6 @@ $string['name'] = 'Name';
 $string['nocapability'] = 'Can not access user completion report';
 $string['page-report-completionall-index'] = 'Course completion report';
 $string['page-report-completionall-progress'] = 'Activity completion report';
-$string['page-report-completionall-user'] = 'User course completion report';
 $string['page-report-completionall-x'] = 'Any completion report';
 $string['pluginname'] = 'Course completion (all users)';
 $string['privacy:metadata'] = 'The Course completion  (all users) report only shows data stored in other locations.';

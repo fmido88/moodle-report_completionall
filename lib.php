@@ -72,7 +72,6 @@ function report_completionall_page_type_list($pagetype, $parentcontext, $current
         'report-*'                => get_string('page-report-x', 'pagetype'),
         'report-completionall-*'     => get_string('page-report-completionall-x',  'report_completionall'),
         'report-completionall-index' => get_string('page-report-completionall-index',  'report_completionall'),
-        'report-completionall-user'  => get_string('page-report-completionall-user',  'report_completionall'),
         'report-completionall-progress'   => get_string('page-report-progress-index',  'report_progress'),
     ];
     return $array;

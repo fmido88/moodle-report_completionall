@@ -51,11 +51,15 @@ if ($sort !== '') {
     $url->param('sort', $sort);
 }
 $PAGE->set_url($url);
+// Highlight the report in the navigation whatever the filters are.
+$PAGE->navigation->override_active_url(
+        new moodle_url('/report/completionall/index.php', ['course' => $course->id]));
 $PAGE->set_pagelayout('report');
 
 $firstnamesort = ($sort == 'firstname');
 $excel = ($format == 'excelcsv');
 $csv = ($format == 'csv' || $excel);
+$dateformat = $csv ? '%F %T' : get_string('strftimedatetimeshort', 'langconfig');
 
 // Load CSV library.
 if ($csv) {
@@ -600,7 +604,7 @@ foreach ($progress as $user) {
                 $state = COMPLETION_INCOMPLETE;
             }
             if ($iscomplete) {
-                $date = userdate($criteriacompletion->timecompleted, get_string('strftimedatetimeshort', 'langconfig'));
+                $date = userdate($criteriacompletion->timecompleted, $dateformat);
             } else {
                 $date = '';
             }
@@ -656,7 +660,7 @@ foreach ($progress as $user) {
         $a->state    = $describe;
 
         if ($iscomplete) {
-            $a->date = userdate($criteriacompletion->timecompleted, get_string('strftimedatetimeshort', 'langconfig'));
+            $a->date = userdate($criteriacompletion->timecompleted, $dateformat);
         } else {
             $a->date = '';
         }
@@ -711,7 +715,7 @@ foreach ($progress as $user) {
     $a = new StdClass;
 
     if ($ccompletion->is_complete()) {
-        $a->date = userdate($ccompletion->timecompleted, get_string('strftimedatetimeshort', 'langconfig'));
+        $a->date = userdate($ccompletion->timecompleted, $dateformat);
     } else {
         $a->date = '';
     }

@@ -41,10 +41,8 @@ $context = context_course::instance($course->id);
 $sort = optional_param('sort', '', PARAM_ALPHA);
 $firstnamesort = $sort == 'firstname';
 
-// CSV format.
-$format = optional_param('format', '', PARAM_ALPHA);
-$excel = $format == 'excelcsv';
-$csv = $format == 'csv' || $excel;
+// Download format.
+$dataformat = optional_param('dataformat', '', PARAM_ALPHA);
 
 // Paging, sorting and filtering.
 $page   = optional_param('page', 0, PARAM_INT);
@@ -53,6 +51,7 @@ $silast  = optional_param('silast', 'all', PARAM_NOTAGS);
 $groupid = optional_param('group', 0, PARAM_INT);
 $activityinclude = optional_param('activityinclude', 'all', PARAM_TEXT);
 $activityorder = optional_param('activityorder', 'orderincourse', PARAM_TEXT);
+$activitysection = optional_param('activitysection', -1, PARAM_INT);
 $enrolstat = report_completionall\completion_info::clean_enrolstat(
         optional_param('enrolstat', 'all', PARAM_ALPHA));
 
@@ -61,26 +60,12 @@ $userfields = \core_user\fields::for_identity($context);
 $extrafields = $userfields->get_required_fields([\core_user\fields::PURPOSE_IDENTITY]);
 $leftcols = 2 + count($extrafields);
 
-/**
- * Add a quote for csv of excel file.
- * @param string $value
- * @return string
- */
-function csv_quote($value) {
-    global $excel;
-    if ($excel) {
-        return core_text::convert('"'.str_replace('"', "'", $value).'"', 'UTF-8', 'UTF-16LE');
-    } else {
-        return '"'.str_replace('"', "'", $value).'"';
-    }
-}
-
 $url = new moodle_url('/report/completionall/progress.php', ['course' => $id, 'enrolstat' => $enrolstat]);
 if ($sort !== '') {
     $url->param('sort', $sort);
 }
-if ($format !== '') {
-    $url->param('format', $format);
+if ($dataformat !== '') {
+    $url->param('dataformat', $dataformat);
 }
 if ($page !== 0) {
     $url->param('page', $page);
@@ -100,6 +85,12 @@ if ($activityinclude !== '') {
 if ($activityorder !== '') {
     $url->param('activityorder', $activityorder);
 }
+if ($activitysection !== -1) {
+    $url->param('activitysection', $activitysection);
+}
+
+// Highlight the report in the navigation whatever the filters are.
+$PAGE->navigation->override_active_url(new moodle_url('/report/completionall/progress.php', ['course' => $id]));
 
 $PAGE->set_url($url);
 $PAGE->set_pagelayout('report');
@@ -122,7 +113,8 @@ if ($group === 0 && $course->groupmode == SEPARATEGROUPS) {
 // Get data on activities and progress of all users, and give error if we've.
 // nothing to display (no users or no activities).
 $completion = new report_completionall\completion_info($course, $enrolstat);
-list($activitytypes, $activities) = helper::get_activities_to_show($completion, $activityinclude, $activityorder);
+list($activitytypes, $activities) = helper::get_activities_to_show(
+        $completion, $activityinclude, $activityorder, $activitysection);
 $output = $PAGE->get_renderer('report_progress');
 
 if ($sifirst !== 'all') {
@@ -173,67 +165,125 @@ if ($total) {
         $whereparams,
         $group,
         $firstnamesort ? 'u.firstname ASC, u.lastname ASC' : 'u.lastname ASC, u.firstname ASC',
-        $csv ? 0 : helper::COMPLETION_REPORT_PAGE,
-        $csv ? 0 : $page * helper::COMPLETION_REPORT_PAGE,
+        $dataformat ? 0 : helper::COMPLETION_REPORT_PAGE,
+        $dataformat ? 0 : $page * helper::COMPLETION_REPORT_PAGE,
         $context
     );
 }
 
-if ($csv && $grandtotal && count($activities) > 0) { // Only show CSV if there are some users/actvs.
+if ($dataformat !== '' && $grandtotal && count($activities) > 0) {
+    $columnnames = [''];
+    foreach ($extrafields as $field) {
+        $columnnames[] = \core_user\fields::get_display_name($field);
+    }
+    $columnnames[] = get_string('enrol_status', 'report_completionall');
+    foreach ($activities as $activity) {
+        $columnnames[] = format_string($activity->name, true, ['context' => $activity->context]);
+        $columnnames[] = $activity->completionexpected ? userdate($activity->completionexpected, '%F %T') : '';
+    }
+
+    $rows = [];
+    foreach ($progress as $user) {
+        $row = ['fullname' => fullname($user, has_capability('moodle/site:viewfullnames', $context))];
+        foreach ($extrafields as $field) {
+            $row[$field] = $user->{$field};
+        }
+        $row['enrolstatus'] = strip_tags(get_string('enrol_'.$user->enrolstatus, 'report_completionall'));
+
+        foreach ($activities as $activity) {
+            $thisprogress = $user->progress[$activity->id] ?? null;
+            $state = $thisprogress->completionstate ?? COMPLETION_INCOMPLETE;
+            $overrideby = $thisprogress->overrideby ?? 0;
+
+            switch ($state) {
+                case COMPLETION_COMPLETE_PASS:
+                    $completiontype = 'pass';
+                    break;
+                case COMPLETION_COMPLETE_FAIL:
+                    $completiontype = 'fail';
+                    break;
+                default:
+                    $completiontype = ($state == COMPLETION_COMPLETE ? 'y' : 'n') . ($overrideby ? '-override' : '');
+            }
+
+            $a = null;
+            if ($overrideby) {
+                $a = fullname(\core_user::get_user($overrideby, '*', MUST_EXIST));
+            }
+            $row[] = get_string('completion-' . $completiontype, 'completion', $a);
+            $row[] = $thisprogress ? userdate($thisprogress->timemodified, '%F %T') : '';
+        }
+        $rows[] = $row;
+    }
 
     $shortname = format_string($course->shortname, true, ['context' => $context]);
-    header('Content-Disposition: attachment; filename=progress.'.
-        preg_replace('/[^a-z0-9-]/', '_', core_text::strtolower(strip_tags($shortname))).'.csv');
-    // Unicode byte-order mark for Excel.
-    if ($excel) {
-        header('Content-Type: text/csv; charset=UTF-16LE');
-        print chr(0xFF) . chr(0xFE);
-        $sep = "\t" . chr(0);
-        $line = "\n" . chr(0);
-    } else {
-        header('Content-Type: text/csv; charset=UTF-8');
-        $sep = ",";
-        $line = "\n";
-    }
-} else {
-
-    // Navigation and header.
-    $strreports = get_string("reports");
-    $strcompletion = get_string('activitycompletion', 'completion');
-
-    $PAGE->set_title($strcompletion);
-    $PAGE->set_heading($course->fullname);
-    echo $OUTPUT->header();
-
-    // Print the selected dropdown.
-    $pluginname = get_string('progress_report', 'report_completionall');
-    report_helper::print_report_selector($pluginname);
-    $PAGE->requires->js_call_amd('report_progress/completion_override', 'init', [fullname($USER)]);
-
-    // Handle groups (if enabled).
-    echo $output->render_groups_select($url, $course, (int)$group);
-
-    // Display include activity filter.
-    echo $output->render_include_activity_select($url, $activitytypes, $activityinclude);
-
-    // Display activity order options.
-    echo $output->render_activity_order_select($url, $activityorder);
-
-    print '<br class="clearer"/>';
-
-    echo get_string('filter_user_state', 'report_completionall');
-    $filterurl = fullclone($url);
-    $filterurl->remove_params('page');
-    echo $OUTPUT->single_select($filterurl, 'enrolstat', [
-        'all' => get_string('all'),
-        'active' => get_string('filter_active', 'report_completionall'),
-        'suspended' => get_string('filter_suspended', 'report_completionall'),
-        'notcurrent' => get_string('filter_notcurrent', 'report_completionall'),
-        'notsuspended' => get_string('filter_notsuspended', 'report_completionall'),
-        'notactive' => get_string('filter_notactive', 'report_completionall'),
-    ], $enrolstat, []);
-
+    \core\dataformat::download_data(
+        'progress.' . preg_replace('/[^a-z0-9-]/', '_', core_text::strtolower(strip_tags($shortname))),
+        $dataformat,
+        $columnnames,
+        $rows,
+        function (array $record, bool $supportshtml) use ($extrafields): array {
+            if ($supportshtml) {
+                foreach ($extrafields as $field) {
+                    $record[$field] = s($record[$field]);
+                }
+            }
+            return $record;
+        }
+    );
+    die;
 }
+
+// Navigation and header.
+$strcompletion = get_string('activitycompletion', 'completion');
+
+$PAGE->set_title($strcompletion);
+$PAGE->set_heading($course->fullname);
+echo $OUTPUT->header();
+
+// Print the selected dropdown.
+$pluginname = get_string('progress_report', 'report_completionall');
+report_helper::print_report_selector($pluginname);
+$PAGE->requires->js_call_amd('report_progress/completion_override', 'init', [fullname($USER)]);
+
+// Handle groups (if enabled).
+echo $output->render_groups_select($url, $course, (int)$group);
+
+// Display include activity filter.
+echo $output->render_include_activity_select($url, $activitytypes, $activityinclude);
+
+// Display activity order options.
+echo $output->render_activity_order_select($url, $activityorder);
+
+// Display section selector.
+$modinfo = get_fast_modinfo($course);
+$sections = [];
+$cmids = array_keys($completion->get_activities());
+foreach ($modinfo->get_sections() as $sectionnum => $section) {
+    if (empty(array_intersect($section, $cmids))) {
+        continue;
+    }
+    $sectionname = get_section_name($course, $sectionnum);
+    if (empty($sectionname)) {
+        $sectionname = get_string('section') . ' ' . $sectionnum;
+    }
+    $sections[$sectionnum] = $sectionname;
+}
+echo $output->render_activity_section_select($url, $activitysection, $sections);
+
+print '<br class="clearer"/>';
+
+echo get_string('filter_user_state', 'report_completionall');
+$filterurl = fullclone($url);
+$filterurl->remove_params('page');
+echo $OUTPUT->single_select($filterurl, 'enrolstat', [
+    'all' => get_string('all'),
+    'active' => get_string('filter_active', 'report_completionall'),
+    'suspended' => get_string('filter_suspended', 'report_completionall'),
+    'notcurrent' => get_string('filter_notcurrent', 'report_completionall'),
+    'notsuspended' => get_string('filter_notsuspended', 'report_completionall'),
+    'notactive' => get_string('filter_notactive', 'report_completionall'),
+], $enrolstat, []);
 
 if (count($activities) == 0) {
     echo $OUTPUT->container(get_string('err_noactivities', 'completion'), 'errorbox errorboxcontent');
@@ -272,51 +322,42 @@ $pagingbar .= $OUTPUT->paging_bar($total, $page, helper::COMPLETION_REPORT_PAGE,
 // Okay, let's draw the table of progress info.
 
 // Start of table.
-if (!$csv) {
+print '<br class="clearer"/>';
 
-    print '<br class="clearer"/>';
+echo $pagingbar;
 
-    echo $pagingbar;
-
-
-    if (!$total) {
-        echo $OUTPUT->heading(get_string('nothingtodisplay'));
-        echo $OUTPUT->footer();
-        exit;
-    }
-
-    print '<div id="completion-progress-wrapper" class="no-overflow">';
-    print '<table id="completion-progress" class="generaltable flexible boxaligncenter"><thead><tr style="vertical-align:top">';
-
-    // User heading / sort option.
-    print '<th scope="col" class="completion-sortchoice">';
-
-    $sorturl = fullclone($url);
-    if ($firstnamesort) {
-        $sorturl->param('sort', 'lastname');
-        $sortlink = html_writer::link($sorturl, get_string('lastname'));
-        print
-            get_string('firstname') . " / $sortlink";
-    } else {
-        $sorturl->param('sort', 'firstname');
-        $sortlink = html_writer::link($sorturl, get_string('firstname'));
-        print "$sortlink / " . get_string('lastname');
-    }
-    print '</th>';
-
-    // Print user identity columns.
-    foreach ($extrafields as $field) {
-        echo '<th scope="col" class="completion-identifyfield">' .
-                \core_user\fields::get_display_name($field) . '</th>';
-    }
-    echo '<th scope="col" class="completion-identifyfield">' .
-                get_string('enrol_status', 'report_completionall') . '</th>';
-} else {
-    foreach ($extrafields as $field) {
-        echo $sep . csv_quote(\core_user\fields::get_display_name($field));
-    }
-    echo $sep . csv_quote(get_string('enrol_status', 'report_completionall'));
+if (!$total) {
+    echo $OUTPUT->heading(get_string('nothingtodisplay'));
+    echo $OUTPUT->footer();
+    exit;
 }
+
+print '<div id="completion-progress-wrapper" class="no-overflow">';
+print '<table id="completion-progress" class="generaltable flexible boxaligncenter"><thead><tr style="vertical-align:top">';
+
+// User heading / sort option.
+print '<th scope="col" class="completion-sortchoice">';
+
+$sorturl = fullclone($url);
+if ($firstnamesort) {
+    $sorturl->param('sort', 'lastname');
+    $sortlink = html_writer::link($sorturl, get_string('lastname'));
+    print
+        get_string('firstname') . " / $sortlink";
+} else {
+    $sorturl->param('sort', 'firstname');
+    $sortlink = html_writer::link($sorturl, get_string('firstname'));
+    print "$sortlink / " . get_string('lastname');
+}
+print '</th>';
+
+// Print user identity columns.
+foreach ($extrafields as $field) {
+    echo '<th scope="col" class="completion-identifyfield">' .
+            \core_user\fields::get_display_name($field) . '</th>';
+}
+echo '<th scope="col" class="completion-identifyfield">' .
+        get_string('enrol_status', 'report_completionall') . '</th>';
 
 // Activities.
 $formattedactivities = [];
@@ -325,11 +366,7 @@ foreach ($activities as $activity) {
     $datepassedclass = $datepassed ? 'completion-expired' : '';
 
     if ($activity->completionexpected) {
-        if ($csv) {
-            $datetext = userdate($activity->completionexpected, "%F %T");
-        } else {
-            $datetext = userdate($activity->completionexpected, get_string('strftimedate', 'langconfig'));
-        }
+        $datetext = userdate($activity->completionexpected, get_string('strftimedate', 'langconfig'));
     } else {
         $datetext = '';
     }
@@ -337,54 +374,38 @@ foreach ($activities as $activity) {
     // Some names (labels) come URL-encoded and can be very long, so shorten them.
     $displayname = format_string($activity->name, true, ['context' => $activity->context]);
 
-    if ($csv) {
-        print $sep.csv_quote($displayname).$sep.csv_quote($datetext);
-    } else {
-        $shortenedname = shorten_text($displayname);
-        print '<th scope="col" class="completion-header '.$datepassedclass.'">'.
-            '<a href="'.$CFG->wwwroot.'/mod/'.$activity->modname.
-            '/view.php?id='.$activity->id.'" title="' . s($displayname) . '">'.
-            '<div class="rotated-text-container"><span class="rotated-text">'.$shortenedname.'</span></div>'.
-            '<div class="modicon">'.
-            $OUTPUT->image_icon('monologo', get_string('modulename', $activity->modname), $activity->modname) .
-            '</div>'.
-            '</a>';
-        if ($activity->completionexpected) {
-            print '<div class="completion-expected"><span>'.$datetext.'</span></div>';
-        }
-        print '</th>';
+    $shortenedname = shorten_text($displayname);
+    print '<th scope="col" class="completion-header '.$datepassedclass.'">'.
+        '<a href="'.$CFG->wwwroot.'/mod/'.$activity->modname.
+        '/view.php?id='.$activity->id.'" title="' . s($displayname) . '">'.
+        '<div class="rotated-text-container"><span class="rotated-text">'.$shortenedname.'</span></div>'.
+        '<div class="modicon">'.
+        $OUTPUT->image_icon('monologo', get_string('modulename', $activity->modname), $activity->modname) .
+        '</div>'.
+        '</a>';
+    if ($activity->completionexpected) {
+        print '<div class="completion-expected"><span>'.$datetext.'</span></div>';
     }
+    print '</th>';
     $formattedactivities[$activity->id] = (object)[
         'datepassedclass' => $datepassedclass,
         'displayname' => $displayname,
     ];
 }
 
-if ($csv) {
-    print $line;
-} else {
-    print '</tr></thead><tbody>';
-}
+print '</tr></thead><tbody>';
 
 // Row for each user.
 foreach ($progress as $user) {
     $enrolstatus = get_string('enrol_'.$user->enrolstatus, 'report_completionall');
     // User name.
-    if ($csv) {
-        print csv_quote(fullname($user, has_capability('moodle/site:viewfullnames', $context)));
-        foreach ($extrafields as $field) {
-            echo $sep . csv_quote($user->{$field});
-        }
-        echo $sep . csv_quote(clean_param($enrolstatus, PARAM_NOTAGS));
-    } else {
-        print '<tr><th scope="row"><a href="' . $CFG->wwwroot . '/user/view.php?id=' .
-            $user->id . '&amp;course=' . $course->id . '">' .
-            fullname($user, has_capability('moodle/site:viewfullnames', $context)) . '</a></th>';
-        foreach ($extrafields as $field) {
-            echo '<td>' . s($user->{$field}) . '</td>';
-        }
-        echo "<td>$enrolstatus</td>";
+    print '<tr><th scope="row"><a href="' . $CFG->wwwroot . '/user/view.php?id=' .
+        $user->id . '&amp;course=' . $course->id . '">' .
+        fullname($user, has_capability('moodle/site:viewfullnames', $context)) . '</a></th>';
+    foreach ($extrafields as $field) {
+        echo '<td>' . s($user->{$field}) . '</td>';
     }
+    echo "<td>$enrolstatus</td>";
 
     // Progress for each activity.
     foreach ($activities as $activity) {
@@ -432,52 +453,39 @@ foreach ($progress as $user) {
         $a->activity = $formattedactivities[$activity->id]->displayname;
         $fulldescribe = get_string('progress-title', 'completion', $a);
 
-        if ($csv) {
-            if ($date != '') {
-                $date = userdate($thisprogress->timemodified, "%F %T");
-            }
-            print $sep.csv_quote($describe).$sep.csv_quote($date);
-        } else {
-            $celltext = $OUTPUT->pix_icon('i/' . $completionicon, s($fulldescribe));
-            if (has_capability('moodle/course:overridecompletion', $context) &&
-                    $state != COMPLETION_COMPLETE_PASS && $state != COMPLETION_COMPLETE_FAIL) {
-                $newstate = ($state == COMPLETION_COMPLETE) ? COMPLETION_INCOMPLETE : COMPLETION_COMPLETE;
-                $changecompl = $user->id . '-' . $activity->id . '-' . $newstate;
-                $changeurl = new moodle_url($PAGE->url, ['sesskey' => sesskey()]);
-                $celltext = html_writer::link($changeurl, $celltext, ['class' => 'changecompl', 'data-changecompl' => $changecompl,
-                                                                     'data-activityname' => $a->activity,
-                                                                     'data-userfullname' => $a->user,
-                                                                     'data-completiontracking' => $completiontrackingstring,
-                                                                     'role' => 'button',
-                                                                    ]);
-            }
-            print '<td class="completion-progresscell '.$formattedactivities[$activity->id]->datepassedclass.'">'.
-                $celltext . '</td>';
+        $celltext = $OUTPUT->pix_icon('i/' . $completionicon, s($fulldescribe));
+        if (has_capability('moodle/course:overridecompletion', $context) &&
+                $state != COMPLETION_COMPLETE_PASS && $state != COMPLETION_COMPLETE_FAIL) {
+            $newstate = ($state == COMPLETION_COMPLETE) ? COMPLETION_INCOMPLETE : COMPLETION_COMPLETE;
+            $changecompl = $user->id . '-' . $activity->id . '-' . $newstate;
+            $changeurl = new moodle_url($PAGE->url, ['sesskey' => sesskey()]);
+            $celltext = html_writer::link($changeurl, $celltext, [
+                'class' => 'changecompl',
+                'data-changecompl' => $changecompl,
+                'data-activityname' => $a->activity,
+                'data-userfullname' => $a->user,
+                'data-completiontracking' => $completiontrackingstring,
+                'role' => 'button',
+            ]);
         }
+        print '<td class="completion-progresscell '.$formattedactivities[$activity->id]->datepassedclass.'">'.
+            $celltext . '</td>';
     }
 
-    if ($csv) {
-        print $line;
-    } else {
-        print '</tr>';
-    }
+    print '</tr>';
 }
 
-if ($csv) {
-    exit;
-}
 print '</tbody></table>';
 print '</div>';
 
-// Download links, keeping the current filters.
+// Download in any of the enabled data formats, keeping the current filters.
 $downloadurl = fullclone($url);
-$downloadurl->remove_params('page');
-$downloads = [];
-foreach (['csv' => 'csvdownload', 'excelcsv' => 'excelcsvdownload'] as $type => $string) {
-    $downloadurl->param('format', $type);
-    $downloads[] = html_writer::link($downloadurl, get_string($string, 'completion'));
-}
-echo html_writer::alist($downloads, ['class' => 'progress-actions']);
+$downloadurl->remove_params(['page', 'dataformat']);
+echo $OUTPUT->download_dataformat_selector(
+    get_string('downloadas', 'table'),
+    $downloadurl->out_omit_querystring(),
+    'dataformat',
+    $downloadurl->params()
+);
 
 echo $OUTPUT->footer();
-

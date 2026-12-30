@@ -172,14 +172,22 @@ if ($total) {
 }
 
 if ($dataformat !== '' && $grandtotal && count($activities) > 0) {
-    $columnnames = [''];
+    // Every column needs its own heading, as formats like JSON and ODS key or lose the cells otherwise.
+    $columnnames = [get_string('name')];
     foreach ($extrafields as $field) {
         $columnnames[] = \core_user\fields::get_display_name($field);
     }
     $columnnames[] = get_string('enrol_status', 'report_completionall');
+    $seen = [];
     foreach ($activities as $activity) {
-        $columnnames[] = format_string($activity->name, true, ['context' => $activity->context]);
-        $columnnames[] = $activity->completionexpected ? userdate($activity->completionexpected, '%F %T') : '';
+        $name = format_string($activity->name, true, ['context' => $activity->context]);
+        $seen[$name] = ($seen[$name] ?? 0) + 1;
+        if ($seen[$name] > 1) {
+            $name .= ' (' . $seen[$name] . ')';
+        }
+        $expected = $activity->completionexpected ? ' (' . userdate($activity->completionexpected, '%F %T') . ')' : '';
+        $columnnames[] = $name;
+        $columnnames[] = $name . ' - ' . get_string('completiondate', 'report_completionall') . $expected;
     }
 
     $rows = [];

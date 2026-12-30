@@ -62,7 +62,11 @@ final class hook_callbacks_test extends \advanced_testcase {
      * @return string[]
      */
     private function report_links(string $url = '/course/view.php'): array {
-        $page = new \moodle_page();
+        global $PAGE;
+
+        // The page must be the global one, as other plugins read it while the menu is built.
+        $PAGE = new \moodle_page();
+        $page = $PAGE;
         $page->set_course($this->course);
         $page->set_url($url, ['id' => $this->course->id]);
         hook_callbacks::hide_core_reports($page);

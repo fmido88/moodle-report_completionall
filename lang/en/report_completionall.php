@@ -21,6 +21,7 @@
  * @copyright  2023 Mohammad Farouk
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
 $string['clicktomarkusercomplete'] = 'Click to mark user complete';
 $string['completionall:view'] = 'View course completion report including nonactive users';
 $string['completiondate'] = 'Completion date';

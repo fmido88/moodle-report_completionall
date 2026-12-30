@@ -168,15 +168,17 @@ if ($csv) {
     // Handle groups (if enabled).
     groups_print_course_menu($course, $url);
 
-    echo get_string('filter_user_state', 'report_completionall');
-    echo $OUTPUT->single_select($url, 'enrolstat', [
-        'all' => get_string('all'),
-        'active' => get_string('filter_active', 'report_completionall'),
-        'suspended' => get_string('filter_suspended', 'report_completionall'),
-        'notcurrent' => get_string('filter_notcurrent', 'report_completionall'),
-        'notsuspended' => get_string('filter_notsuspended', 'report_completionall'),
-        'notactive' => get_string('filter_notactive', 'report_completionall'),
-    ], $enrolstat, []);
+    if (!$completion->onlyactiveallowed) {
+        echo get_string('filter_user_state', 'report_completionall');
+        echo $OUTPUT->single_select($url, 'enrolstat', [
+            'all' => get_string('all'),
+            'active' => get_string('filter_active', 'report_completionall'),
+            'suspended' => get_string('filter_suspended', 'report_completionall'),
+            'notcurrent' => get_string('filter_notcurrent', 'report_completionall'),
+            'notsuspended' => get_string('filter_notsuspended', 'report_completionall'),
+            'notactive' => get_string('filter_notactive', 'report_completionall'),
+        ], $enrolstat, []);
+    }
 }
 
 if ($sifirst !== 'all') {

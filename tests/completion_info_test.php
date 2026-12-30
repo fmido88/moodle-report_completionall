@@ -39,6 +39,8 @@ final class completion_info_test extends \advanced_testcase {
         parent::setUp();
         require_once($CFG->libdir . '/completionlib.php');
         $this->resetAfterTest();
+        // Allowed to see the users who are not active.
+        $this->setAdminUser();
 
         $generator = $this->getDataGenerator();
         $this->course = $generator->create_course(['enablecompletion' => 1]);
@@ -181,6 +183,39 @@ final class completion_info_test extends \advanced_testcase {
         }
         $parts = array_merge($ids['active'], $ids['notcurrent'], $ids['suspended']);
         $this->assertEqualsCanonicalizing($ids['all'], $parts);
+    }
+
+    /**
+     * Without the capability to view suspended users, only the active users can be seen,
+     * whatever filter is asked for.
+     */
+    public function test_suspended_users_need_the_capability(): void {
+        $generator = $this->getDataGenerator();
+        $active = ['active', 'mixed', 'tworoles', 'categoryrole'];
+        $activeids = array_map(function($name) {
+            return $this->users[$name];
+        }, $active);
+
+        foreach (['teacher' => false, 'editingteacher' => true] as $role => $allowed) {
+            $staff = $generator->create_user();
+            $generator->enrol_user($staff->id, $this->course->id, $role);
+            $this->setUser($staff);
+
+            foreach (completion_info::STATS as $filter) {
+                $completion = new completion_info($this->course, $filter);
+                $this->assertSame(!$allowed, $completion->onlyactiveallowed);
+                $ids = array_keys($completion->get_progress_all('', [], 0, 'u.lastname ASC', 0, 0));
+                if (!$allowed) {
+                    $this->assertEqualsCanonicalizing($activeids, $ids, $filter);
+                    $this->assertEquals(count($activeids), $completion->get_num_tracked_users(), $filter);
+                }
+            }
+
+            $completion = new completion_info($this->course);
+            $this->assertTrue($completion->is_tracked_user($this->users['active']));
+            $this->assertSame($allowed, $completion->is_tracked_user($this->users['suspended']), $role);
+            $this->assertSame($allowed, $completion->is_tracked_user($this->users['expired']), $role);
+        }
     }
 
     /**

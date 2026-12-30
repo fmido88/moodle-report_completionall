@@ -47,6 +47,8 @@ class completion_info extends \completion_info {
     public $criteria;
     /** @var string */
     public $enrolstat;
+    /** @var bool true if the current user may only see the users who are active in the course */
+    public $onlyactiveallowed;
     /**
      * All user
      */
@@ -98,6 +100,14 @@ class completion_info extends \completion_info {
         parent::__construct($course);
         $this->course = $course;
         $this->enrolstat = self::clean_enrolstat($enrolstat);
+
+        // The same rule as the participants page: without this capability, only active users are shown.
+        // Every list, count and export goes through this filter, whatever the address asks for.
+        $this->onlyactiveallowed = !has_capability('moodle/course:viewsuspendedusers',
+                \context_course::instance($course->id));
+        if ($this->onlyactiveallowed) {
+            $this->enrolstat = self::STAT_ONLY_ACTIVE;
+        }
     }
 
     /**
@@ -163,6 +173,10 @@ class completion_info extends \completion_info {
      * @return bool
      */
     public function is_tracked_user($userid) {
+        if ($this->onlyactiveallowed) {
+            return is_enrolled(\context_course::instance($this->course->id), $userid,
+                                    'moodle/course:isincompletionreports', true);
+        }
         switch(get_user_preferences('report_completion_all_enrolstat', 'all')) {
             case 'all':
             case 'suspended':

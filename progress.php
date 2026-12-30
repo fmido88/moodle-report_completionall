@@ -273,17 +273,19 @@ echo $output->render_activity_section_select($url, $activitysection, $sections);
 
 print '<br class="clearer"/>';
 
-echo get_string('filter_user_state', 'report_completionall');
-$filterurl = fullclone($url);
-$filterurl->remove_params('page');
-echo $OUTPUT->single_select($filterurl, 'enrolstat', [
-    'all' => get_string('all'),
-    'active' => get_string('filter_active', 'report_completionall'),
-    'suspended' => get_string('filter_suspended', 'report_completionall'),
-    'notcurrent' => get_string('filter_notcurrent', 'report_completionall'),
-    'notsuspended' => get_string('filter_notsuspended', 'report_completionall'),
-    'notactive' => get_string('filter_notactive', 'report_completionall'),
-], $enrolstat, []);
+if (!$completion->onlyactiveallowed) {
+    echo get_string('filter_user_state', 'report_completionall');
+    $filterurl = fullclone($url);
+    $filterurl->remove_params('page');
+    echo $OUTPUT->single_select($filterurl, 'enrolstat', [
+        'all' => get_string('all'),
+        'active' => get_string('filter_active', 'report_completionall'),
+        'suspended' => get_string('filter_suspended', 'report_completionall'),
+        'notcurrent' => get_string('filter_notcurrent', 'report_completionall'),
+        'notsuspended' => get_string('filter_notsuspended', 'report_completionall'),
+        'notactive' => get_string('filter_notactive', 'report_completionall'),
+    ], $enrolstat, []);
+}
 
 if (count($activities) == 0) {
     echo $OUTPUT->container(get_string('err_noactivities', 'completion'), 'errorbox errorboxcontent');

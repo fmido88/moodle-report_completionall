@@ -85,8 +85,11 @@ class hook_callbacks {
             }
         }
 
+        // On a core report itself the link stays, the report selector needs it to show where we are.
+        $current = $page->has_set_url() ? $page->url->get_path() : '';
+
         foreach (self::REPLACEMENTS as $core => $own) {
-            if (isset($nodes[$core], $nodes[$own])) {
+            if (isset($nodes[$core], $nodes[$own]) && !str_ends_with($current, $core)) {
                 $nodes[$core]->remove();
             }
         }

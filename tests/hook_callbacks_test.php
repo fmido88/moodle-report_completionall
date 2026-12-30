@@ -58,12 +58,13 @@ final class hook_callbacks_test extends \advanced_testcase {
     /**
      * The paths of the links in the course reports menu, after the callback has run.
      *
+     * @param string $url the page the menu is shown on.
      * @return string[]
      */
-    private function report_links(): array {
+    private function report_links(string $url = '/course/view.php'): array {
         $page = new \moodle_page();
         $page->set_course($this->course);
-        $page->set_url('/course/view.php', ['id' => $this->course->id]);
+        $page->set_url($url, ['id' => $this->course->id]);
         hook_callbacks::hide_core_reports($page);
 
         $links = [];
@@ -95,6 +96,11 @@ final class hook_callbacks_test extends \advanced_testcase {
         $this->assertNotContains('/report/progress/index.php', $links);
         $this->assertContains('/report/completionall/index.php', $links);
         $this->assertContains('/report/completionall/progress.php', $links);
+
+        // On a core report its own link stays.
+        $links = $this->report_links('/report/progress/index.php');
+        $this->assertContains('/report/progress/index.php', $links);
+        $this->assertNotContains('/report/completion/index.php', $links);
     }
 
     /**
